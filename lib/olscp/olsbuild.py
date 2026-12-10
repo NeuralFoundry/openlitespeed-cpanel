@@ -233,6 +233,24 @@ def install_binary(src):
     os.rename(tmp, ACTIVE)
 
 
+def backup_official():
+    if not is_patched(ACTIVE):
+        shutil.copyfile(ACTIVE, OFFICIAL + '.new')
+        os.chmod(OFFICIAL + '.new', 0o755)
+        os.rename(OFFICIAL + '.new', OFFICIAL)
+
+
+def restore_live():
+    ver = server.version()
+    if not (os.path.isfile(PATCHED) and is_patched(PATCHED) and binary_version(PATCHED) == ver):
+        if not prebuilt():
+            return False
+        fetch()
+    backup_official()
+    install_binary(PATCHED)
+    return True
+
+
 def use(which):
     from . import sync
     if which == 'olscp':
@@ -241,10 +259,7 @@ def use(which):
         ver = binary_version(PATCHED)
         if ver != server.version():
             raise RuntimeError('olscp build is %s but installed OpenLiteSpeed is %s, rebuild first' % (ver, server.version()))
-        if not is_patched(ACTIVE):
-            shutil.copyfile(ACTIVE, OFFICIAL + '.new')
-            os.chmod(OFFICIAL + '.new', 0o755)
-            os.rename(OFFICIAL + '.new', OFFICIAL)
+        backup_official()
         install_binary(PATCHED)
     elif which == 'official':
         if is_patched(ACTIVE):

@@ -26,6 +26,7 @@ def info():
 
 
 def upgrade(version=None, rpm=None):
+    from . import cloudlinux, olsbuild, sync
     args = [const.BASE + '/libexec/ols-install.sh']
     if rpm:
         args += ['--rpm', rpm]
@@ -33,12 +34,25 @@ def upgrade(version=None, rpm=None):
         if not re.match(r'^\d+\.\d+\.\d+$', version):
             raise RuntimeError('bad version')
         args.append(version)
+    before = server.version()
+    was_live = olsbuild.live()
     rc, out = util.run(args, timeout=900)
     if rc != 0:
         raise RuntimeError(out.strip()[-1500:])
-    from . import olsbuild, sync
     olsbuild.after_upgrade()
+    res = {'version': server.version(), 'live_htaccess': False}
+    if was_live:
+        try:
+            res['live_htaccess'] = olsbuild.restore_live()
+        except Exception as e:
+            util.log('live .htaccess build not restored after the upgrade: %s' % e, 'WARN')
+        if not res['live_htaccess']:
+            res['note'] = 'no live .htaccess build for OpenLiteSpeed %s, running the official binary' % server.version()
     sync.sync(restart=False, reason='ols-upgrade')
-    ok = server.graceful() if server.running() else True
-    util.log('openlitespeed upgraded to %s' % server.version())
-    return {'version': server.version(), 'restarted': ok}
+    changed = server.version() != before
+    ok = True
+    if server.running():
+        ok = server.full_restart(between=cloudlinux.stop_workers) if changed else server.graceful()
+    util.log('openlitespeed upgraded %s -> %s' % (before, server.version()))
+    res['restarted'] = ok
+    return res
