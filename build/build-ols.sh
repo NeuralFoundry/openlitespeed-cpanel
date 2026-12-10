@@ -1,12 +1,14 @@
 #!/bin/bash
 set -eo pipefail
 
-OLS_TAG=v1.9.4
-OLS_COMMIT=aeba673f6cce6c9da892573d115e8c826a73d400
-TP_COMMIT=2f45015407c5c4baa5bbe30d7a37c2f82ec050a3
-LIBS="brotli zlib bssl bcrypt expat libaio ip2loc libmaxminddb pcre2 udns libxml2"
+OLS_TAG=v1.9.6
+OLS_COMMIT=7442a87c59402b9e919398717d1c92d0fb4f44f4
+TP_COMMIT=60ef9da17fff72879f079da241f422863b95cace
+LIBS="brotli zlib bssl bcrypt expat libaio ip2loc libmaxminddb pcre2 udns libxml2 zstd"
 AIO_VER=0.3.111
 AIO_SHA512=440f2b62f99ca2e72ffc8c2c04b4779a1a7cf24a8ba2a30b34d18b4ee77630a2078610fe8c435559f81a5c3bfa93049bd53d77464a0da8267833fbde3f40ceeb
+ZSTD_VER=1.5.7
+ZSTD_SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 PATCHES=$HERE/patches
@@ -27,11 +29,13 @@ fetch() {
     if [ ! -d ols ]; then
         git clone -q --branch "$OLS_TAG" https://github.com/litespeedtech/openlitespeed.git ols
     fi
+    git -C ols cat-file -e "$OLS_COMMIT^{commit}" 2>/dev/null || git -C ols fetch -q --tags origin
     git -C ols checkout -q -f "$OLS_COMMIT"
     git -C ols clean -qfdx -e build -e lsquic
     if [ ! -d third-party ]; then
         git clone -q https://github.com/litespeedtech/third-party.git
     fi
+    git -C third-party cat-file -e "$TP_COMMIT^{commit}" 2>/dev/null || git -C third-party fetch -q origin
     git -C third-party checkout -q "$TP_COMMIT"
     cd ols
     local qc
@@ -48,15 +52,19 @@ fetch() {
 libs() {
     cd "$WORK/third-party"
     mkdir -p lib64 lib include
+    if [ "$(cat .olscp-commit 2>/dev/null)" != "$TP_COMMIT" ]; then
+        rm -f .olscp-*
+        echo "$TP_COMMIT" > .olscp-commit
+    fi
     if [ ! -f .olscp-submodules ]; then
-        git submodule -q update --init
+        git submodule -q update --init --force
         touch .olscp-submodules
     fi
     cd script
     for l in $LIBS; do
         if [ -f "../.olscp-$l" ]; then continue; fi
         say "lib $l"
-        if [ "$l" = libaio ] || [ "$l" = udns ]; then
+        if [ "$l" = libaio ] || [ "$l" = udns ] || [ "$l" = zstd ]; then
             "$l" > "$WORK/lib-$l.log" 2>&1 || { tail -30 "$WORK/lib-$l.log"; exit 1; }
         else
             ./build_$l.sh > "$WORK/lib-$l.log" 2>&1 || { tail -30 "$WORK/lib-$l.log"; exit 1; }
@@ -74,6 +82,20 @@ libaio() {
     tar xzf "$f"
     make -C "libaio-$AIO_VER" prefix="$prefix" install
     rm -f "$prefix"/lib/libaio.so*
+    cd "$prefix/script"
+}
+
+zstd() {
+    local prefix="$WORK/third-party" f=zstd-$ZSTD_VER.tar.gz
+    cd "$prefix/src"
+    rm -rf "zstd-$ZSTD_VER"
+    curl -fsSLo "$f" "https://github.com/facebook/zstd/releases/download/v$ZSTD_VER/$f"
+    echo "$ZSTD_SHA256  $f" | sha256sum -c
+    tar xzf "$f"
+    CFLAGS="-O2 -fPIC" make -C "zstd-$ZSTD_VER/lib" -j"$JOBS" libzstd.a
+    cp "zstd-$ZSTD_VER/lib/zstd.h" "zstd-$ZSTD_VER/lib/zstd_errors.h" "zstd-$ZSTD_VER/lib/zdict.h" "$prefix/include/"
+    cp "zstd-$ZSTD_VER/lib/libzstd.a" "$prefix/lib/"
+    rm -f "$prefix"/lib/libzstd.so* "$prefix"/lib64/libzstd.so*
     cd "$prefix/script"
 }
 
@@ -113,7 +135,7 @@ compile() {
     mkdir -p build
     cd build
     rm -f CMakeCache.txt
-    cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMOD_PAGESPEED=OFF -DMOD_SECURITY=OFF -DMOD_LUA=OFF .. > "$WORK/cmake.log" 2>&1 \
+    cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMOD_PAGESPEED=OFF -DMOD_SECURITY=OFF -DMOD_LUA=OFF -DWITH_ZSTD=ON .. > "$WORK/cmake.log" 2>&1 \
         || { tail -30 "$WORK/cmake.log"; exit 1; }
     make -j"$JOBS" openlitespeed > "$WORK/make.log" 2>&1 || { grep -m20 -B2 -A5 'error' "$WORK/make.log"; exit 1; }
     local out ver
