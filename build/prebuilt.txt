@@ -1,6 +1,9 @@
 el8 x86_64 1.9.4 f80f08a2c2175276d27ae24573a2eb2ac6385a6052f1d09e27065da6905c45ee https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.7.0/openlitespeed-1.9.4-olscp-el8-x86_64.gz
 el9 x86_64 1.9.4 65e5aca38ebc24baecc7b298fbbccfc64a5632fb97393abda12ed38a9a89c9b5 https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.7.0/openlitespeed-1.9.4-olscp-el9-x86_64.gz
 el10 x86_64 1.9.4 04aca39a1a2decffe0b952fad10a5f0515f60dc17f83493a2bae86f2c1d8b02c https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.7.3/openlitespeed-1.9.4-olscp-el10-x86_64.gz
+el8 x86_64 1.9.5 25e816853c70fa7c406988d08a0098e722c36fb2af9b0ced25cd4561371a8250 https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.5-olscp-el8-x86_64.gz
+el9 x86_64 1.9.5 6799161b6bc233922859f4b111f80466ce3071617d856d871c582e2977d9c51a https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.5-olscp-el9-x86_64.gz
+el10 x86_64 1.9.5 f563229a431718509bc6741e5ff3c0da0be073a1162550d72653247f04806d12 https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.5-olscp-el10-x86_64.gz
 el8 x86_64 1.9.6 fa4d6811e8b5f112f8aaa33a95b78fbc9f1f0ae2e77018b1400e8ec0272481d2 https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.6-olscp-el8-x86_64.gz
 el9 x86_64 1.9.6 576e3cc35963997fcdd8ec88d795c4841e0764c534e025b7de7cd028eff03f6b https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.6-olscp-el9-x86_64.gz
 el10 x86_64 1.9.6 ca9cd0d7ee677521429dd60861a7fdd7c9604d0c05380583f42950ecdecc726d https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v0.8.0/openlitespeed-1.9.6-olscp-el10-x86_64.gz
