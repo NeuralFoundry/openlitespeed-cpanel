@@ -48,13 +48,17 @@ EOF
 
 TMP="$(mktemp -d /var/tmp/olscp-ols.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
-PIN="$(sed -n 's/^OLS_TAG=v\([0-9][0-9.]*\)$/\1/p' "$HERE/../build/build-ols.sh" 2>/dev/null | head -1 || true)"
-if [ -z "$LOCAL_RPM" ] && [ -z "$WANT" ] && [ -n "$PIN" ]; then
+SUPPORTED="$(sed -n 's/^OLS_VERSIONS="\([0-9. ]*\)"$/\1/p' "$HERE/../build/build-ols.sh" 2>/dev/null | head -1 || true)"
+if [ -z "$LOCAL_RPM" ] && [ -z "$WANT" ] && [ -n "$SUPPORTED" ]; then
     AVAIL="$(dnf -q --disablerepo='*' --enablerepo='olscp-litespeed,olscp-litespeed-update' list --available --showduplicates openlitespeed 2>/dev/null | awk '$1 ~ /^openlitespeed\./ {print $2}' || true)"
-    if echo "$AVAIL" | grep -q "^${PIN//./\\.}-"; then
-        WANT="$PIN"
-    elif [ -n "$AVAIL" ]; then
-        echo "openlitespeed $PIN is not in the LiteSpeed repository yet, installing the newest version; the live .htaccess build of this olscp release needs $PIN" >&2
+    for v in $SUPPORTED; do
+        if echo "$AVAIL" | grep -q "^${v//./\\.}-"; then
+            WANT="$v"
+            break
+        fi
+    done
+    if [ -z "$WANT" ] && [ -n "$AVAIL" ]; then
+        echo "no OpenLiteSpeed version supported by the live .htaccess build ($SUPPORTED) is in the LiteSpeed repository, installing the newest version" >&2
     fi
 fi
 if [ -n "$LOCAL_RPM" ]; then

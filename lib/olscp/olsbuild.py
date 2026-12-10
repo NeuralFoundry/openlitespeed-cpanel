@@ -68,9 +68,17 @@ def live():
     return current() == 'olscp'
 
 
+def supported_versions():
+    m = re.search(r'^OLS_VERSIONS="([0-9. ]+)"', util.read_text(SCRIPT, '') or '', re.M)
+    return m.group(1).split() if m else []
+
+
 def target_version():
-    m = re.search(r'^OLS_TAG=v(\S+)', util.read_text(SCRIPT, '') or '', re.M)
-    return m.group(1) if m else ''
+    versions = supported_versions()
+    have = server.version()
+    if have in versions:
+        return have
+    return versions[0] if versions else ''
 
 
 def binary_version(path):
@@ -102,6 +110,7 @@ def info():
         'official_available': os.path.isfile(OFFICIAL) or current() == 'official',
         'installed_version': server.version(),
         'target_version': target_version(),
+        'supported_versions': supported_versions(),
         'prebuilt': item,
         'prebuilt_current': bool(item) and os.path.isfile(PATCHED) and sha256(PATCHED) == item['sha256'],
         'job': job(),
@@ -186,9 +195,11 @@ def refresh():
 def start_build():
     if job().get('running'):
         raise RuntimeError('a build is already running')
-    want = target_version()
-    if want and server.version() and want != server.version():
-        raise RuntimeError('the live .htaccess patch targets OpenLiteSpeed %s, installed is %s' % (want, server.version()))
+    have = server.version()
+    versions = supported_versions()
+    if not have or have not in versions:
+        raise RuntimeError('the live .htaccess patch supports OpenLiteSpeed %s, installed is %s'
+                           % (' and '.join(versions) or 'none', have or 'unknown'))
     util.write_atomic(JOB, json.dumps({'started': int(time.time()), 'finished': 0, 'ok': None}), 0o600)
     with open(LOG, 'w') as f:
         f.write('')
@@ -209,7 +220,7 @@ def run_build():
             state.update(json.load(f))
     except (OSError, ValueError):
         pass
-    env = dict(os.environ, OLSCP_BUILD_DIR=WORK)
+    env = dict(os.environ, OLSCP_BUILD_DIR=WORK, OLSCP_OLS_VERSION=server.version())
     with open(LOG, 'a') as log:
         p = subprocess.run(['/bin/bash', SCRIPT, 'all'], stdout=log, stderr=subprocess.STDOUT,
                            stdin=subprocess.DEVNULL, env=env)

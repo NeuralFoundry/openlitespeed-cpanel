@@ -79,32 +79,68 @@ class RenderByVersionTest(unittest.TestCase):
         self.assertEqual(render.modsec_mode({'modsecurity': 'always'}), 'on')
 
 
+def supported():
+    return re.search(r'^OLS_VERSIONS="([0-9. ]+)"$', read('build', 'build-ols.sh'), re.M).group(1).split()
+
+
 class BuildPinTest(unittest.TestCase):
-    def test_prebuilt_matches_build_pin(self):
-        tag = re.search(r'^OLS_TAG=v(\S+)$', read('build', 'build-ols.sh'), re.M).group(1)
-        self.assertRegex(re.search(r'^OLS_COMMIT=(\S+)$', read('build', 'build-ols.sh'), re.M).group(1), r'^[0-9a-f]{40}$')
+    def test_every_version_is_pinned(self):
+        script = read('build', 'build-ols.sh')
+        versions = supported()
+        self.assertEqual(versions[0], re.search(r'^OLS_TAG=v(\S+)$', script, re.M).group(1))
+        self.assertIn('1.9.5', versions)
+        for v in versions:
+            self.assertRegex(script, r'(?m)^    %s\) OLS_COMMIT=[0-9a-f]{40} ;;$' % re.escape(v))
+
+    def test_prebuilt_for_every_version(self):
         lines = [l.split() for l in read('build', 'prebuilt.txt').splitlines() if l.strip()]
-        self.assertEqual(sorted(l[0] for l in lines if l[2] == tag), ['el10', 'el8', 'el9'])
+        for v in supported():
+            self.assertEqual(sorted(l[0] for l in lines if l[2] == v), ['el10', 'el8', 'el9'], v)
         self.assertEqual(len(lines), len(set((l[0], l[1], l[2]) for l in lines)))
         for platform, arch, version, digest, url in lines:
             self.assertRegex(digest, r'^[0-9a-f]{64}$')
             self.assertTrue(url.startswith('https://github.com/NeuralFoundry/openlitespeed-cpanel/releases/download/v'), url)
             self.assertTrue(url.endswith('/openlitespeed-%s-olscp-%s-%s.gz' % (version, platform, arch)), url)
 
-    def test_installer_reads_the_pin(self):
+    def test_installer_reads_the_versions(self):
         text = read('libexec', 'ols-install.sh')
-        expr = re.search(r"sed -n '(s/[^']+)'", text).group(1)
+        expr = re.search(r"sed -n '(s/\^OLS_VERSIONS[^']+)'", text).group(1)
         m = re.match(r'^s/(.*)/\\1/p$', expr)
         pattern = m.group(1).replace('\\(', '(').replace('\\)', ')')
-        want = re.search(r'^OLS_TAG=v(\S+)$', read('build', 'build-ols.sh'), re.M).group(1)
-        self.assertEqual(re.search(pattern, read('build', 'build-ols.sh'), re.M).group(1), want)
+        self.assertEqual(re.search(pattern, read('build', 'build-ols.sh'), re.M).group(1).split(), supported())
 
-    def test_patch_keeps_the_marker(self):
-        patch = read('build', 'patches', '0001-htaccess-live-reload.patch')
-        self.assertIn('OLSCP_HT_NOTIFY', patch)
-        self.assertIn('OLSCP_HT_MODULES', patch)
-        for f in ('httpcontext.cpp', 'httpcontext.h', 'httpsession.cpp', 'httpvhost.cpp', 'httpvhost.h', 'rewriteengine.cpp'):
-            self.assertIn('+++ b/src/http/' + f, patch)
+    def test_patch_for_every_version(self):
+        files = {'1.9.5': ('httpcontext.cpp', 'httpcontext.h', 'httpsession.cpp', 'rewriteengine.cpp'),
+                 '1.9.6': ('httpcontext.cpp', 'httpcontext.h', 'httpsession.cpp', 'httpvhost.cpp', 'httpvhost.h',
+                           'rewriteengine.cpp')}
+        self.assertEqual(sorted(os.listdir(os.path.join(ROOT, 'build', 'patches'))), sorted(supported()))
+        for v in supported():
+            patch = read('build', 'patches', v, '0001-htaccess-live-reload.patch')
+            self.assertIn('OLSCP_HT_NOTIFY', patch)
+            self.assertIn('OLSCP_HT_MODULES', patch)
+            for f in files[v]:
+                self.assertIn('+++ b/src/http/' + f, patch)
+
+
+class BuildTargetTest(unittest.TestCase):
+    def setUp(self):
+        from olscp import olsbuild
+        self.saved = server.version, olsbuild.SCRIPT
+        olsbuild.SCRIPT = os.path.join(ROOT, 'build', 'build-ols.sh')
+
+    def tearDown(self):
+        from olscp import olsbuild
+        server.version, olsbuild.SCRIPT = self.saved
+
+    def test_target_follows_installed(self):
+        from olscp import olsbuild
+        self.assertEqual(olsbuild.supported_versions(), supported())
+        server.version = lambda: '1.9.5'
+        self.assertEqual(olsbuild.target_version(), '1.9.5')
+        server.version = lambda: '1.9.6'
+        self.assertEqual(olsbuild.target_version(), '1.9.6')
+        server.version = lambda: '1.9.4'
+        self.assertEqual(olsbuild.target_version(), supported()[0])
 
 
 if __name__ == '__main__':
