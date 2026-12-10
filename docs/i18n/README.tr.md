@@ -19,7 +19,7 @@ Web sitesi: [openlitespeed.dev/cpanel-whm](https://openlitespeed.dev/cpanel-whm/
 - cPanel Application Manager ve CloudLinux selector'larındaki Node.js, Python ve Ruby uygulamaları, OpenLiteSpeed tarafından hesap kullanıcısıyla başlatılır
 - Açıldığında PHP ve uygulamalar için CloudLinux LVE ve CageFS
 - Site başına ayrı depolamalı LSCache, WordPress önbellek yönetimi ve son kullanıcılar için bir cPanel eklentisi
-- cPanel/OWASP kural setleriyle ModSecurity
+- cPanel/OWASP kural setleriyle ModSecurity, istenirse LSCache'ten sunulan sayfalar için de
 - WordPress brute-force koruması, bot hız sınırlaması ve kullanıcı ya da paket başına cgroups v2 kaynak limitleri
 - Alan adı bazında kapatılabilen HTTP/3 (QUIC), Brotli, IPv6, önbellek isabet oranını ve uygulama havuzu kullanımını gösteren gerçek zamanlı istatistikler ve 8080/8443 portlarında önizleme modu
 - WHM eklentisinden tek tıkla güncelleme
@@ -47,14 +47,14 @@ Kurulum programı OpenLiteSpeed'i resmi LiteSpeed deposundan indirir, `keys/` i�
 `rpms.litespeedtech.com` adresine erişemeyen sunucular yerel bir paketten kurulum yapabilir:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## Canlı .htaccess
 
 Standart OpenLiteSpeed binary'si `.htaccess` rewrite kurallarını yalnızca bir kez yükler. olscp küçük bir yama (`build/patches/`) içerir: bu yama değişen rewrite kurallarını bir saniye içinde yeniden yükler ve yeni `.htaccess` dosyalarını ilk istekte algılar, yeniden başlatma gerekmez. Diğer direktifler otomatik olarak graceful restart ile uygulanır.
 
-Her sürümde EL8, EL9 ve EL10 için yamalı binary bulunur. olscp bunu sürümden indirir, `build/prebuilt.txt` içindeki SHA-256 ile doğrular ve ona geçer:
+Her sürümde EL8, EL9 ve EL10 için yamalı binary bulunur ve `build/build-ols.sh` içinde sabitlenen OpenLiteSpeed sürümü (1.9.6) için derlenir. Kurulum, LiteSpeed deposunda varsa bu sürümü kurar; başka bir sürümde `olscp ols upgrade` sabitlenen sürümü kurana kadar resmi binary çalışır. olscp yamalı binary'yi sürümden indirir, `build/prebuilt.txt` içindeki SHA-256 ile doğrular ve ona geçer:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - `.htaccess` içinden dönüştürülmeyenler: `<If>`, `Require host/expr`, `AuthType Digest`, başlık ve geçerlilik süresi dışında ayar yapan `<FilesMatch>` blokları.
 - Ruby uygulamaları WebSocket veya `rack.hijack` kullanamaz.
 - CloudLinux desteği, OpenLiteSpeed'e yerleşik LVE ve CageFS hook'larını kullanır. `liblve` yerine geçen bir test kütüphanesiyle denendi, henüz lisanslı bir CloudLinux sunucusunda denenmedi.
-- cPanel FPM havuzları `doc_root` değerini kısıtladığı için PHP-FPM kullanan sitelerde dizin listeleme kullanılamaz. LSAPI ile çalışır.
+- OpenLiteSpeed 1.9.5 ve sonrası, parola dosyalarındaki düz metin parolaları ve maliyeti 12'nin üzerindeki bcrypt hash'lerini reddeder. cPanel Dizin Gizliliği ile belirlenen parolalar çalışır.
 - Özel IP'lerde SNI desteklemeyen istemciler sunucu sertifikasını alır.
 - Sürüm arşivleri imzalı değildir. Güncellemeler GitHub'a yapılan HTTPS bağlantısına dayanır; hazır binary'ler ayrıca `build/prebuilt.txt` içindeki SHA-256 ile doğrulanır.
 

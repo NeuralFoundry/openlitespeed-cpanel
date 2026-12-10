@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- OpenLiteSpeed 1.9.6. The live `.htaccess` patch is rebased onto it, and the prebuilt binaries for EL8, EL9 and EL10 are built from 1.9.6 with zstd compression
+- `install.sh` installs the OpenLiteSpeed version the live `.htaccess` binary is built for (1.9.6) when the LiteSpeed repository has it. Otherwise it installs the newest version and says so
+- `olscp ols upgrade` switches back to the live `.htaccess` binary after the upgrade and downloads the prebuilt one for the new version when needed. When the version changes it does a full restart and stops the PHP and application processes of the old version
+- With OpenLiteSpeed 1.9.5 and newer, directory listing uses the built-in listing of OpenLiteSpeed, so it also works for sites on PHP-FPM, and the LSAPI PHP sockets are in the `extapp-sock` directory of the server instead of `/tmp/lshttpd`
+- New ModSecurity setting **On, also for cached pages** (`olscp settings modsecurity=always --apply`) that also checks requests answered from LSCache, with OpenLiteSpeed 1.9.5 and newer
+- The installer sets up what OpenLiteSpeed 1.9.6 expects: the `lswrkr` account, the root-only `admin/cgid/conf/root_exec_allow.conf` and an `admin/cgid` directory that only the server group can enter. Server workers keep running as `nobody`
+- The worker count on the dashboard no longer includes the new cleanup process of OpenLiteSpeed
+- Note: OpenLiteSpeed 1.9.5 and newer refuse plain-text passwords and bcrypt hashes with a cost above 12 in password files. Passwords set in cPanel Directory Privacy are not affected
+
 ## 0.7.3
 
 - The patched OpenLiteSpeed build (`olscp ols build` and the **Build** button) compiles on EL10. Before, GCC 14 rejected the old configure tests of the bundled udns library and the build stopped

@@ -19,7 +19,7 @@
 - cPanel Application Manager와 CloudLinux 셀렉터의 Node.js, Python, Ruby 애플리케이션을 OpenLiteSpeed가 계정 사용자로 실행합니다
 - 켜면 PHP와 애플리케이션에 CloudLinux LVE와 CageFS가 적용됩니다
 - 사이트별 저장소를 쓰는 LSCache, WordPress 캐시 관리, 최종 사용자용 cPanel 플러그인
-- cPanel/OWASP 규칙 세트를 사용하는 ModSecurity
+- cPanel/OWASP 규칙 세트를 사용하는 ModSecurity, 선택하면 LSCache에서 제공하는 페이지에도 적용
 - WordPress 무차별 대입 공격 방어, 봇 요청 속도 제한, 사용자 또는 패키지별 cgroups v2 리소스 제한
 - 도메인별로 끌 수 있는 HTTP/3 (QUIC), Brotli, IPv6, 캐시 적중률과 애플리케이션 풀 사용량을 보여 주는 실시간 통계, 8080/8443 포트의 미리 보기 모드
 - WHM 플러그인에서 클릭 한 번으로 업데이트
@@ -47,14 +47,14 @@ bash install.sh
 `rpms.litespeedtech.com`에 접근할 수 없는 서버는 로컬 패키지로 설치할 수 있습니다:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## 실시간 .htaccess
 
 기본 OpenLiteSpeed 바이너리는 `.htaccess` 리라이트 규칙을 한 번만 읽습니다. olscp에는 작은 패치(`build/patches/`)가 포함되어 있어, 변경된 리라이트 규칙을 1초 안에 다시 읽고 새 `.htaccess` 파일을 첫 요청에서 감지하며 재시작이 필요 없습니다. 그 밖의 지시어는 그레이스풀 재시작으로 자동 적용됩니다.
 
-각 릴리스에는 EL8, EL9, EL10용 패치 바이너리가 들어 있습니다. olscp는 릴리스에서 이를 내려받아 `build/prebuilt.txt`의 SHA-256으로 확인한 뒤 전환합니다:
+각 릴리스에는 EL8, EL9, EL10용 패치 바이너리가 들어 있으며, `build/build-ols.sh`에 고정된 OpenLiteSpeed 버전(1.9.6)용으로 빌드됩니다. 설치 프로그램은 LiteSpeed 저장소에 그 버전이 있으면 그 버전을 설치합니다. 다른 버전에서는 `olscp ols upgrade`가 고정된 버전을 설치할 때까지 공식 바이너리가 실행됩니다. olscp는 릴리스에서 패치 바이너리를 내려받아 `build/prebuilt.txt`의 SHA-256으로 확인한 뒤 전환합니다:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - `.htaccess`에서 변환되지 않는 항목: `<If>`, `Require host/expr`, `AuthType Digest`, 헤더와 만료 시간 외의 설정도 하는 `<FilesMatch>` 블록.
 - Ruby 애플리케이션은 WebSocket이나 `rack.hijack`을 사용할 수 없습니다.
 - CloudLinux 지원은 OpenLiteSpeed에 내장된 LVE 및 CageFS 훅을 사용합니다. `liblve` 대체 구현으로 테스트했으며, 라이선스가 있는 CloudLinux 서버에서는 아직 테스트하지 않았습니다.
-- cPanel FPM 풀이 `doc_root`를 제한하기 때문에 PHP-FPM을 쓰는 사이트에서는 디렉터리 목록을 사용할 수 없습니다. LSAPI에서는 동작합니다.
+- OpenLiteSpeed 1.9.5 이상은 비밀번호 파일에 있는 평문 비밀번호와 cost가 12를 넘는 bcrypt 해시를 거부합니다. cPanel Directory Privacy로 설정한 비밀번호는 동작합니다.
 - 전용 IP에서 SNI를 지원하지 않는 클라이언트는 서버 인증서를 받습니다.
 - 릴리스 아카이브는 서명되어 있지 않습니다. 업데이트는 GitHub와의 HTTPS 연결에 의존하며, 미리 빌드된 바이너리는 `build/prebuilt.txt`의 SHA-256으로도 확인합니다.
 

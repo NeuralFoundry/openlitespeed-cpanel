@@ -19,7 +19,7 @@ Dengan **olscp**, Anda bisa memakai OpenLiteSpeed untuk cPanel: olscp menjalanka
 - Aplikasi Node.js, Python, dan Ruby dari cPanel Application Manager dan selector CloudLinux, dijalankan oleh OpenLiteSpeed sebagai pengguna akun
 - CloudLinux LVE dan CageFS untuk PHP dan aplikasi, jika diaktifkan
 - LSCache dengan penyimpanan per situs, pengelolaan cache WordPress, dan plugin cPanel untuk pengguna akhir
-- ModSecurity dengan set aturan cPanel/OWASP
+- ModSecurity dengan set aturan cPanel/OWASP, opsional juga untuk halaman yang dilayani dari LSCache
 - Perlindungan brute-force WordPress, pembatasan laju bot, dan batas sumber daya cgroups v2 per pengguna atau paket
 - HTTP/3 (QUIC) dengan daftar domain yang dinonaktifkan, Brotli, IPv6, statistik real-time dengan rasio cache hit dan penggunaan pool aplikasi, serta mode pratinjau di port 8080/8443
 - Pembaruan sekali klik dari plugin WHM
@@ -47,14 +47,14 @@ Installer mengunduh OpenLiteSpeed dari repositori resmi LiteSpeed, memverifikasi
 Server yang tidak bisa menjangkau `rpms.litespeedtech.com` dapat memasang dari paket lokal:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## .htaccess langsung
 
 Binary OpenLiteSpeed bawaan hanya memuat aturan rewrite `.htaccess` satu kali. olscp menyertakan patch kecil (`build/patches/`) yang memuat ulang aturan rewrite yang berubah dalam satu detik dan mendeteksi file `.htaccess` baru pada request pertama, tanpa restart. Direktif lain diterapkan otomatis dengan graceful restart.
 
-Setiap rilis menyertakan binary yang sudah di-patch untuk EL8, EL9, dan EL10. olscp mengunduhnya dari rilis, memeriksanya dengan SHA-256 di `build/prebuilt.txt`, lalu beralih ke binary tersebut:
+Setiap rilis menyertakan binary yang sudah di-patch untuk EL8, EL9, dan EL10, dibangun untuk versi OpenLiteSpeed yang ditetapkan di `build/build-ols.sh` (1.9.6). Installer memasang versi tersebut bila repositori LiteSpeed menyediakannya; dengan versi lain, binary resmi yang berjalan sampai `olscp ols upgrade` memasang versi yang ditetapkan. olscp mengunduh binary yang sudah di-patch dari rilis, memeriksanya dengan SHA-256 di `build/prebuilt.txt`, lalu beralih ke binary tersebut:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - Tidak diterjemahkan dari `.htaccess`: `<If>`, `Require host/expr`, `AuthType Digest`, serta blok `<FilesMatch>` yang mengatur lebih dari header dan waktu kedaluwarsa.
 - Aplikasi Ruby tidak dapat memakai WebSocket atau `rack.hijack`.
 - Dukungan CloudLinux memakai hook LVE dan CageFS bawaan OpenLiteSpeed. Dukungan ini diuji dengan pengganti `liblve`, belum di server CloudLinux berlisensi.
-- Daftar isi direktori tidak tersedia untuk situs yang memakai PHP-FPM, karena pool FPM cPanel membatasi `doc_root`. Fitur ini berfungsi dengan LSAPI.
+- OpenLiteSpeed 1.9.5 dan yang lebih baru menolak kata sandi teks biasa dan hash bcrypt dengan cost di atas 12 di file kata sandi. Kata sandi yang dibuat lewat Directory Privacy cPanel tetap berfungsi.
 - Klien tanpa SNI di IP dedicated menerima sertifikat server.
 - Arsip rilis tidak ditandatangani. Pembaruan mengandalkan koneksi HTTPS ke GitHub; binary siap pakai juga diperiksa dengan SHA-256 di `build/prebuilt.txt`.
 

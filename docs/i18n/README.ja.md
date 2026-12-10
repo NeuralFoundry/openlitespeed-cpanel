@@ -19,7 +19,7 @@ Web サイト: [openlitespeed.dev/cpanel-whm](https://openlitespeed.dev/cpanel-w
 - cPanel Application Manager と CloudLinux のセレクターで登録された Node.js、Python、Ruby アプリを、OpenLiteSpeed がアカウントのユーザーとして起動します
 - 有効にすると、PHP とアプリに CloudLinux LVE と CageFS を適用します
 - サイトごとのストレージを持つ LSCache、WordPress のキャッシュ管理、エンドユーザー向けの cPanel プラグイン
-- cPanel/OWASP ルールセットを使う ModSecurity
+- cPanel/OWASP ルールセットを使う ModSecurity（LSCache から返すページにも適用可能）
 - WordPress のブルートフォース対策、ボットのレート制限、ユーザーまたはパッケージごとの cgroups v2 リソース制限
 - ドメインごとに無効化できる HTTP/3 (QUIC)、Brotli、IPv6、キャッシュヒット率とアプリケーションプールの使用状況を含むリアルタイム統計、ポート 8080/8443 のプレビューモード
 - WHM プラグインからのワンクリック更新
@@ -47,14 +47,14 @@ bash install.sh
 `rpms.litespeedtech.com` に接続できないサーバーでは、ローカルのパッケージからインストールできます:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## ライブ .htaccess
 
 標準の OpenLiteSpeed バイナリは `.htaccess` のリライトルールを 1 回しか読み込みません。olscp には小さなパッチ (`build/patches/`) が含まれており、変更されたリライトルールを 1 秒以内に再読み込みし、新しい `.htaccess` ファイルも最初のリクエストで検出するので、再起動は不要です。その他のディレクティブはグレースフルリスタートで自動的に適用されます。
 
-各リリースには EL8、EL9、EL10 向けのパッチ適用バイナリが含まれています。olscp はリリースからそれをダウンロードし、`build/prebuilt.txt` の SHA-256 で確認してから切り替えます:
+各リリースには EL8、EL9、EL10 向けのパッチ適用バイナリが含まれており、`build/build-ols.sh` で固定された OpenLiteSpeed のバージョン（1.9.6）向けにビルドされています。インストーラーは LiteSpeed リポジトリにそのバージョンがあればそれをインストールします。別のバージョンでは、`olscp ols upgrade` が固定バージョンをインストールするまで公式バイナリが動きます。olscp はリリースからパッチ適用バイナリをダウンロードし、`build/prebuilt.txt` の SHA-256 で確認してから切り替えます:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - `.htaccess` から変換されないもの: `<If>`、`Require host/expr`、`AuthType Digest`、ヘッダーと有効期限以外も設定する `<FilesMatch>` ブロック。
 - Ruby アプリでは WebSocket や `rack.hijack` を使えません。
 - CloudLinux 対応には OpenLiteSpeed に組み込まれた LVE と CageFS のフックを使います。`liblve` の代替実装でテストしており、ライセンスのある CloudLinux サーバーではまだテストしていません。
-- cPanel の FPM プールは `doc_root` を制限するため、PHP-FPM のサイトではディレクトリ一覧を表示できません。LSAPI では使えます。
+- OpenLiteSpeed 1.9.5 以降は、パスワードファイル内の平文パスワードとコストが 12 を超える bcrypt ハッシュを拒否します。cPanel のディレクトリのプライバシーで設定したパスワードは使えます。
 - 専用 IP 上の SNI 非対応クライアントには、サーバー証明書が返されます。
 - リリースアーカイブには署名がありません。更新は GitHub への HTTPS 接続に依存します。ビルド済みバイナリは `build/prebuilt.txt` の SHA-256 でも確認されます。
 

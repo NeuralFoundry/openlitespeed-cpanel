@@ -19,7 +19,7 @@
 - Приложения Node.js, Python и Ruby из cPanel Application Manager и селекторов CloudLinux, которые OpenLiteSpeed запускает от имени пользователя аккаунта
 - CloudLinux LVE и CageFS для PHP и приложений, если включено
 - LSCache с отдельным хранилищем для каждого сайта, управлением кэшем WordPress и плагином cPanel для конечных пользователей
-- ModSecurity с наборами правил cPanel/OWASP
+- ModSecurity с наборами правил cPanel/OWASP, по желанию также для страниц из LSCache
 - Защита WordPress от перебора паролей, ограничение частоты запросов для ботов и лимиты ресурсов cgroups v2 для пользователя или пакета
 - HTTP/3 (QUIC) со списком доменов, где он отключён, Brotli, IPv6, статистика в реальном времени с долей попаданий в кэш и загрузкой пулов приложений, а также режим предпросмотра на портах 8080/8443
 - Обновление в один клик из плагина WHM
@@ -47,14 +47,14 @@ bash install.sh
 Серверы без доступа к `rpms.litespeedtech.com` могут установить OpenLiteSpeed из локального пакета:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## Живой .htaccess
 
 Стандартный бинарный файл OpenLiteSpeed загружает правила rewrite из `.htaccess` только один раз. В olscp есть небольшой патч (`build/patches/`), который перезагружает изменённые правила rewrite в течение секунды и находит новые файлы `.htaccess` при первом запросе, без перезапуска. Остальные директивы применяются автоматически через мягкий перезапуск (graceful restart).
 
-В каждом релизе есть пропатченный бинарный файл для EL8, EL9 и EL10. olscp скачивает его из релиза, сверяет с SHA-256 из `build/prebuilt.txt` и переключается на него:
+В каждом релизе есть пропатченный бинарный файл для EL8, EL9 и EL10, собранный для версии OpenLiteSpeed, закреплённой в `build/build-ols.sh` (1.9.6). Установщик ставит эту версию, если она есть в репозитории LiteSpeed; с другой версией работает официальный бинарный файл, пока `olscp ols upgrade` не установит закреплённую. olscp скачивает пропатченный бинарный файл из релиза, сверяет с SHA-256 из `build/prebuilt.txt` и переключается на него:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - Не переносятся из `.htaccess`: `<If>`, `Require host/expr`, `AuthType Digest`, блоки `<FilesMatch>`, которые задают что-то кроме заголовков и времени истечения.
 - Приложения Ruby не могут использовать WebSockets и `rack.hijack`.
 - Поддержка CloudLinux использует встроенные в OpenLiteSpeed хуки LVE и CageFS. Она проверена с заменой для `liblve`, но ещё не на лицензированном сервере CloudLinux.
-- Листинг каталогов недоступен для сайтов на PHP-FPM, так как пулы FPM в cPanel ограничивают `doc_root`. С LSAPI он работает.
+- OpenLiteSpeed 1.9.5 и новее отклоняют пароли открытым текстом и хеши bcrypt со стоимостью выше 12 в файлах паролей. Пароли, заданные в разделе защиты каталогов cPanel, работают.
 - Клиенты без SNI на выделенных IP получают сертификат сервера.
 - Архивы релизов не подписаны. Обновления полагаются на HTTPS-соединение с GitHub; готовые бинарные файлы дополнительно проверяются по SHA-256 из `build/prebuilt.txt`.
 

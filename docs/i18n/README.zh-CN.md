@@ -19,7 +19,7 @@
 - 来自 cPanel Application Manager 和 CloudLinux selector 的 Node.js、Python 和 Ruby 应用，由 OpenLiteSpeed 以账户用户身份启动
 - 开启后，PHP 和应用可运行在 CloudLinux LVE 和 CageFS 中
 - LSCache：每个站点独立存储，支持 WordPress 缓存管理，并提供面向终端用户的 cPanel 插件
-- ModSecurity，使用 cPanel/OWASP 规则集
+- ModSecurity，使用 cPanel/OWASP 规则集，也可用于 LSCache 返回的页面
 - WordPress 暴力破解防护、爬虫限速，以及按用户或套餐设置的 cgroups v2 资源限制
 - HTTP/3 (QUIC)（可按域名关闭）、Brotli、IPv6、实时统计（含缓存命中率和应用池使用情况），以及 8080/8443 端口上的预览模式
 - 在 WHM 插件中一键更新
@@ -47,14 +47,14 @@ bash install.sh
 无法访问 `rpms.litespeedtech.com` 的服务器可以从本地软件包安装：
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.4-2.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
 ```
 
 ## 实时 .htaccess
 
 原版 OpenLiteSpeed 二进制文件只加载一次 `.htaccess` 重写规则。olscp 附带一个小补丁（`build/patches/`），可在一秒内重新加载已修改的重写规则，并在首次请求时发现新的 `.htaccess` 文件，无需重启。其他指令会通过平滑重启自动生效。
 
-每个版本都提供适用于 EL8、EL9 和 EL10 的补丁版二进制文件。olscp 从发布页面下载它，用 `build/prebuilt.txt` 中的 SHA-256 校验后切换过去：
+每个版本都提供适用于 EL8、EL9 和 EL10 的补丁版二进制文件，针对 `build/build-ols.sh` 中固定的 OpenLiteSpeed 版本（1.9.6）编译。LiteSpeed 仓库中有该版本时，安装程序会安装它；使用其他版本时会运行官方二进制文件，直到 `olscp ols upgrade` 安装固定的版本。olscp 从发布页面下载补丁版二进制文件，用 `build/prebuilt.txt` 中的 SHA-256 校验后切换过去：
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
@@ -144,7 +144,7 @@ bash uninstall.sh --purge  # also delete /usr/local/olscp, settings, cache and l
 - 以下 `.htaccess` 内容不会被转换：`<If>`、`Require host/expr`、`AuthType Digest`，以及除响应头和过期时间外还设置了其他内容的 `<FilesMatch>` 块。
 - Ruby 应用不能使用 WebSocket 或 `rack.hijack`。
 - CloudLinux 支持使用 OpenLiteSpeed 内置的 LVE 和 CageFS 钩子。目前已用 `liblve` 的替代实现测试，尚未在已授权的 CloudLinux 服务器上测试。
-- 使用 PHP-FPM 的站点无法使用目录列表，因为 cPanel FPM 池限制了 `doc_root`。使用 LSAPI 时可以。
+- OpenLiteSpeed 1.9.5 及更新版本拒绝密码文件中的明文密码和 cost 大于 12 的 bcrypt 哈希。通过 cPanel 目录隐私设置的密码可以正常使用。
 - 在独立 IP 上不支持 SNI 的客户端会收到服务器证书。
 - 发布归档没有签名。更新依赖与 GitHub 的 HTTPS 连接；预编译二进制文件还会用 `build/prebuilt.txt` 中的 SHA-256 校验。
 
