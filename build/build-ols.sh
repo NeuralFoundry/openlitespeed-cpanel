@@ -2,7 +2,7 @@
 set -eo pipefail
 
 OLS_TAG=v1.9.6
-OLS_COMMIT=7442a87c59402b9e919398717d1c92d0fb4f44f4
+OLS_VERSIONS="1.9.6 1.9.5"
 TP_COMMIT=60ef9da17fff72879f079da241f422863b95cace
 LIBS="brotli zlib bssl bcrypt expat libaio ip2loc libmaxminddb pcre2 udns libxml2 zstd"
 AIO_VER=0.3.111
@@ -10,8 +10,16 @@ AIO_SHA512=440f2b62f99ca2e72ffc8c2c04b4779a1a7cf24a8ba2a30b34d18b4ee77630a207861
 ZSTD_VER=1.5.7
 ZSTD_SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
 
+OLS_VERSION=${OLSCP_OLS_VERSION:-${OLS_TAG#v}}
+case "$OLS_VERSION" in
+    1.9.6) OLS_COMMIT=7442a87c59402b9e919398717d1c92d0fb4f44f4 ;;
+    1.9.5) OLS_COMMIT=21558959863462e1ca4a3de9203cd883104176cc ;;
+    *) echo "OpenLiteSpeed $OLS_VERSION is not supported by this build (supported: $OLS_VERSIONS)" >&2; exit 2 ;;
+esac
+OLS_TAG=v$OLS_VERSION
+
 HERE=$(cd "$(dirname "$0")" && pwd)
-PATCHES=$HERE/patches
+PATCHES=$HERE/patches/$OLS_VERSION
 WORK=${OLSCP_BUILD_DIR:-/root/olscp-build}
 STAGE=${1:-all}
 JOBS=$(nproc)
@@ -123,9 +131,9 @@ prepare() {
     done
     sed -i -e 's/${unittest_STAT_SRCS}//g' -e 's/libstdc++.a//g' -e 's/-nodefaultlibs //g' src/CMakeLists.txt
     sed -i -e 's|^\(\s*\)ls_llmq.c|\1#ls_llmq.c|' -e 's|^\(\s*\)ls_llxq.c|\1#ls_llxq.c|' src/lsr/CMakeLists.txt
+    ls "$PATCHES"/*.patch >/dev/null
     for f in "$PATCHES"/*.patch; do
-        [ -f "$f" ] || continue
-        say "patch $(basename "$f")"
+        say "patch $OLS_VERSION/$(basename "$f")"
         patch -p1 --no-backup-if-mismatch < "$f"
     done
 }

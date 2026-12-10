@@ -48,13 +48,13 @@ The tests run without cPanel. The application server tests need Unix sockets, an
 
 ## Changing the OpenLiteSpeed patch
 
-The patch in `build/patches/` applies to the OpenLiteSpeed commit pinned in `build/build-ols.sh`.
+Each supported OpenLiteSpeed version has its own patch in `build/patches/<version>/`, applied to the commit pinned for that version in `build/build-ols.sh`. `OLSCP_OLS_VERSION=<version>` selects the version to build; the default is the newest.
 
 1. Clone OpenLiteSpeed, check out the pinned commit and apply the patch.
-2. Make your change and write the patch again with `git diff > build/patches/0001-htaccess-live-reload.patch`.
+2. Make your change and write the patch again with `git diff > build/patches/<version>/0001-htaccess-live-reload.patch`. Port it to the other supported versions.
 3. On the test server run `olscp ols build`, then `olscp ols use olscp`.
 4. Create, edit and delete `.htaccess` files with rewrite rules while the server is under load, and check `error_log` for crashes.
-5. For a release, build the binary in clean AlmaLinux 8, 9 and 10 containers with `build/build-ols.sh all`, compress it with `gzip -9 -n`, attach it to the release and put its SHA-256 in `build/prebuilt.txt`.
+5. For a release, build the binary for every supported version in clean AlmaLinux 8, 9 and 10 containers with `build/build-ols.sh all`, compress it with `gzip -9 -n`, attach it to the release and put its SHA-256 in `build/prebuilt.txt`.
 
 ## Pull requests
 
