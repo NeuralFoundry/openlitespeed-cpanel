@@ -110,9 +110,9 @@ class BuildPinTest(unittest.TestCase):
         self.assertEqual(re.search(pattern, read('build', 'build-ols.sh'), re.M).group(1).split(), supported())
 
     def test_patch_for_every_version(self):
-        files = {'1.9.5': ('httpcontext.cpp', 'httpcontext.h', 'httpsession.cpp', 'rewriteengine.cpp'),
-                 '1.9.6': ('httpcontext.cpp', 'httpcontext.h', 'httpsession.cpp', 'httpvhost.cpp', 'httpvhost.h',
-                           'rewriteengine.cpp')}
+        files = {'1.9.5': ('httpcontext.cpp', 'httpcontext.h', 'httpreq.h', 'httpsession.cpp', 'rewriteengine.cpp'),
+                 '1.9.6': ('httpcontext.cpp', 'httpcontext.h', 'httpreq.h', 'httpsession.cpp', 'httpvhost.cpp',
+                           'httpvhost.h', 'rewriteengine.cpp')}
         self.assertEqual(sorted(os.listdir(os.path.join(ROOT, 'build', 'patches'))), sorted(supported()))
         for v in supported():
             patch = read('build', 'patches', v, '0001-htaccess-live-reload.patch')
@@ -120,6 +120,18 @@ class BuildPinTest(unittest.TestCase):
             self.assertIn('OLSCP_HT_MODULES', patch)
             for f in files[v]:
                 self.assertIn('+++ b/src/http/' + f, patch)
+            self.assertNotIn('internMimeType', patch)
+            self.assertIn('+#define REWRITE_FILE_MAX_LOADS  64', patch)
+            self.assertIn('copyForcedType(pRule->getMimeType())', patch)
+
+    def test_build_steps_fail_explicitly(self):
+        script = read('build', 'build-ols.sh')
+        for word in ('sum -c', 'tar xzf', 'patch -p1', 'curl ', 'make ', 'cmake ', 'git ', 'strip ', './configure'):
+            for line in script.splitlines():
+                if word in line and not line.lstrip().startswith(('#', 'echo', 'say', 'deps')) \
+                        and 'make clean' not in line:
+                    self.assertTrue(re.search(r'\|\|.*\b(return 1|die)\b', line) or line.rstrip().endswith('\\'),
+                                    line)
 
 
 class BuildTargetTest(unittest.TestCase):
