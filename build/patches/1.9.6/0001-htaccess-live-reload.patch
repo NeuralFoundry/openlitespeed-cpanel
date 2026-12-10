@@ -411,6 +411,30 @@ index b1013c36..a2f46934 100644
  
      const char *getLocation() const {   return m_sLocation.c_str();    }
      int getLocationLen() const       {   return m_sLocation.len();      }
+diff --git a/src/http/httpreq.h b/src/http/httpreq.h
+index 4b5171ef..ec9376e1 100644
+--- a/src/http/httpreq.h
++++ b/src/http/httpreq.h
+@@ -301,6 +301,7 @@ private:
+ 
+     // The following member do not need to be initialized
+     AutoStr2            m_sRealPathStore;
++    AutoStr2            m_sForcedTypeStore;
+     int                 m_fdReqFile;
+     struct stat         m_fileStat;
+     int                 m_iScriptNameLen;
+@@ -743,6 +744,11 @@ public:
+                            const char *pQS, int qsLen, int escape);
+     void setForcedType(const char *pType)   {   m_pForcedType = pType;      }
+     const char *getForcedType() const       {   return m_pForcedType;       }
++    void copyForcedType(const char *pType)
++    {
++        m_sForcedTypeStore.setStr(pType);
++        m_pForcedType = m_sForcedTypeStore.c_str();
++    }
+ 
+     int checkSymLink(const char *pPath, int pathLen, const char *pBegin);
+ 
 diff --git a/src/http/httpsession.cpp b/src/http/httpsession.cpp
 index f1389bce..5fb9f2f2 100644
 --- a/src/http/httpsession.cpp
@@ -455,35 +479,50 @@ index f7033497..a6faa608 100644
      const HttpContext *matchLocation(const char *pURI, size_t iUriLen,
                                       int regex = 0) const;
 diff --git a/src/http/rewriteengine.cpp b/src/http/rewriteengine.cpp
-index 4f853973..2937c3ff 100644
+index 4f853973..5b9962b7 100644
 --- a/src/http/rewriteengine.cpp
 +++ b/src/http/rewriteengine.cpp
-@@ -101,6 +101,24 @@ RewriteEngine::~RewriteEngine()
+@@ -101,6 +101,7 @@ RewriteEngine::~RewriteEngine()
  
  #define REWRITE_FILE_MAX_DEPTH  8
  #define REWRITE_FILE_MAX_SIZE   (4 * 1024 * 1024)
-+#define HT_MAX_MIME_TYPES       1024
-+
-+static const char *internMimeType(const char *pType)
-+{
-+    static const char *s_types[HT_MAX_MIME_TYPES];
-+    static int s_count = 0;
-+    for (int i = 0; i < s_count; ++i)
-+    {
-+        if (strcmp(s_types[i], pType) == 0)
-+            return s_types[i];
-+    }
-+    if (s_count >= HT_MAX_MIME_TYPES)
-+        return NULL;
-+    s_types[s_count] = strdup(pType);
-+    if (!s_types[s_count])
-+        return NULL;
-+    return s_types[s_count++];
-+}
++#define REWRITE_FILE_MAX_LOADS  64
  
  //True if pPath lies inside pDir by its text, with no ".." component.
  static int isInsideDir(const char *pPath, const char *pDir)
-@@ -210,6 +228,124 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
+@@ -131,7 +132,21 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
+                                    int inVhRoot)
+ {
+     char pathBuf[4096] = {0};
++    static int s_loads = 0;
++    static off_t s_bytes = 0;
+ 
++    if (depth == 0)
++    {
++        s_loads = 0;
++        s_bytes = 0;
++    }
++    if (++s_loads > REWRITE_FILE_MAX_LOADS)
++    {
++        if (s_loads == REWRITE_FILE_MAX_LOADS + 1)
++            LS_ERROR("Rewrite file [%s] not loaded: more than %d rewrite "
++                     "files in one load.", path, REWRITE_FILE_MAX_LOADS);
++        return LS_FAIL;
++    }
+     if (depth >= REWRITE_FILE_MAX_DEPTH)
+     {
+         LS_ERROR("Rewrite file [%s] is nested more than %d levels deep.",
+@@ -176,7 +191,8 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
+         close(fd);
+         return LS_FAIL;
+     }
+-    if (sb.st_size > REWRITE_FILE_MAX_SIZE)
++    if (sb.st_size > REWRITE_FILE_MAX_SIZE
++        || (s_bytes += sb.st_size) > REWRITE_FILE_MAX_SIZE)
+     {
+         LS_ERROR("Rewrite file [%s] is larger than %d bytes.", path,
+                  REWRITE_FILE_MAX_SIZE);
+@@ -210,6 +226,124 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
  }
  
  
@@ -608,7 +647,7 @@ index 4f853973..2937c3ff 100644
  int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
                                const RewriteMapList *pMapList,
                                HttpContext *pContext, int depth, int inVhRoot)
-@@ -226,35 +362,24 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
+@@ -226,35 +360,24 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
          if (!*pRules)
              break;
          char *pLineEnd = strchr(pRules, '\n');
@@ -656,7 +695,7 @@ index 4f853973..2937c3ff 100644
              }
              if (!pLineEnd)
                  break;
-@@ -357,6 +482,12 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
+@@ -357,6 +480,12 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
                  else
                      LS_ERROR("Invalid value of RewriteEngine: %.*s", len, pRules);
              }
@@ -669,12 +708,12 @@ index 4f853973..2937c3ff 100644
              else if (*pRules != '#')
                  LS_INFO("Invalid rewrite directive: %s", pRules);
  
-@@ -1449,7 +1580,7 @@ int RewriteEngine::processRewrite(const RewriteRule *pRule,
+@@ -1449,7 +1578,7 @@ int RewriteEngine::processRewrite(const RewriteRule *pRule,
          if (m_logLevel > 4)
              LS_INFO(pSession,
                      "[REWRITE] set forced type: '%s'", pRule->getMimeType());
 -        pSession->getReq()->setForcedType(pRule->getMimeType());
-+        pSession->getReq()->setForcedType(internMimeType(pRule->getMimeType()));
++        pSession->getReq()->copyForcedType(pRule->getMimeType());
      }
      return 0;
  }
