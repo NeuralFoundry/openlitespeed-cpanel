@@ -47,14 +47,14 @@ Installer mengunduh OpenLiteSpeed dari repositori resmi LiteSpeed, memverifikasi
 Server yang tidak bisa menjangkau `rpms.litespeedtech.com` dapat memasang dari paket lokal:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## .htaccess langsung
 
 Binary OpenLiteSpeed bawaan hanya memuat aturan rewrite `.htaccess` satu kali. olscp menyertakan patch kecil (`build/patches/`) yang memuat ulang aturan rewrite yang berubah dalam satu detik dan mendeteksi file `.htaccess` baru pada request pertama, tanpa restart. Direktif lain diterapkan otomatis dengan graceful restart.
 
-Setiap rilis menyertakan binary yang sudah di-patch untuk EL8, EL9, dan EL10, dibangun untuk versi OpenLiteSpeed yang ditetapkan di `build/build-ols.sh` (1.9.6). Installer memasang versi tersebut bila repositori LiteSpeed menyediakannya; dengan versi lain, binary resmi yang berjalan sampai `olscp ols upgrade` memasang versi yang ditetapkan. olscp mengunduh binary yang sudah di-patch dari rilis, memeriksanya dengan SHA-256 di `build/prebuilt.txt`, lalu beralih ke binary tersebut:
+Setiap rilis menyertakan binary yang sudah di-patch untuk EL8, EL9, dan EL10 untuk setiap versi OpenLiteSpeed yang tercantum di `build/build-ols.sh` (1.9.5 dan 1.9.6). Installer memasang versi terbaru di antara versi tersebut yang tersedia di repositori LiteSpeed; dengan versi lain, binary resmi yang berjalan sampai `olscp ols upgrade` memasang versi yang didukung. olscp mengunduh binary yang sudah di-patch dari rilis, memeriksanya dengan SHA-256 di `build/prebuilt.txt`, lalu beralih ke binary tersebut:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

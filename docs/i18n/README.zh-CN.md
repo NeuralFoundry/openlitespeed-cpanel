@@ -47,14 +47,14 @@ bash install.sh
 无法访问 `rpms.litespeedtech.com` 的服务器可以从本地软件包安装：
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## 实时 .htaccess
 
 原版 OpenLiteSpeed 二进制文件只加载一次 `.htaccess` 重写规则。olscp 附带一个小补丁（`build/patches/`），可在一秒内重新加载已修改的重写规则，并在首次请求时发现新的 `.htaccess` 文件，无需重启。其他指令会通过平滑重启自动生效。
 
-每个版本都提供适用于 EL8、EL9 和 EL10 的补丁版二进制文件，针对 `build/build-ols.sh` 中固定的 OpenLiteSpeed 版本（1.9.6）编译。LiteSpeed 仓库中有该版本时，安装程序会安装它；使用其他版本时会运行官方二进制文件，直到 `olscp ols upgrade` 安装固定的版本。olscp 从发布页面下载补丁版二进制文件，用 `build/prebuilt.txt` 中的 SHA-256 校验后切换过去：
+每个版本都为 `build/build-ols.sh` 中列出的每个 OpenLiteSpeed 版本（1.9.5 和 1.9.6）提供适用于 EL8、EL9 和 EL10 的补丁版二进制文件。安装程序会安装 LiteSpeed 仓库中这些版本里最新的一个；使用其他版本时会运行官方二进制文件，直到 `olscp ols upgrade` 安装受支持的版本。olscp 从发布页面下载补丁版二进制文件，用 `build/prebuilt.txt` 中的 SHA-256 校验后切换过去：
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

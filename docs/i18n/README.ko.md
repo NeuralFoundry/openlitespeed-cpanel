@@ -47,14 +47,14 @@ bash install.sh
 `rpms.litespeedtech.com`에 접근할 수 없는 서버는 로컬 패키지로 설치할 수 있습니다:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## 실시간 .htaccess
 
 기본 OpenLiteSpeed 바이너리는 `.htaccess` 리라이트 규칙을 한 번만 읽습니다. olscp에는 작은 패치(`build/patches/`)가 포함되어 있어, 변경된 리라이트 규칙을 1초 안에 다시 읽고 새 `.htaccess` 파일을 첫 요청에서 감지하며 재시작이 필요 없습니다. 그 밖의 지시어는 그레이스풀 재시작으로 자동 적용됩니다.
 
-각 릴리스에는 EL8, EL9, EL10용 패치 바이너리가 들어 있으며, `build/build-ols.sh`에 고정된 OpenLiteSpeed 버전(1.9.6)용으로 빌드됩니다. 설치 프로그램은 LiteSpeed 저장소에 그 버전이 있으면 그 버전을 설치합니다. 다른 버전에서는 `olscp ols upgrade`가 고정된 버전을 설치할 때까지 공식 바이너리가 실행됩니다. olscp는 릴리스에서 패치 바이너리를 내려받아 `build/prebuilt.txt`의 SHA-256으로 확인한 뒤 전환합니다:
+각 릴리스에는 `build/build-ols.sh`에 나열된 각 OpenLiteSpeed 버전(1.9.5, 1.9.6)용 EL8, EL9, EL10 패치 바이너리가 들어 있습니다. 설치 프로그램은 LiteSpeed 저장소에 있는 이 버전들 중 가장 새로운 버전을 설치합니다. 다른 버전에서는 `olscp ols upgrade`가 지원되는 버전을 설치할 때까지 공식 바이너리가 실행됩니다. olscp는 릴리스에서 패치 바이너리를 내려받아 `build/prebuilt.txt`의 SHA-256으로 확인한 뒤 전환합니다:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

@@ -47,14 +47,14 @@ Kurulum programı OpenLiteSpeed'i resmi LiteSpeed deposundan indirir, `keys/` i�
 `rpms.litespeedtech.com` adresine erişemeyen sunucular yerel bir paketten kurulum yapabilir:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## Canlı .htaccess
 
 Standart OpenLiteSpeed binary'si `.htaccess` rewrite kurallarını yalnızca bir kez yükler. olscp küçük bir yama (`build/patches/`) içerir: bu yama değişen rewrite kurallarını bir saniye içinde yeniden yükler ve yeni `.htaccess` dosyalarını ilk istekte algılar, yeniden başlatma gerekmez. Diğer direktifler otomatik olarak graceful restart ile uygulanır.
 
-Her sürümde EL8, EL9 ve EL10 için yamalı binary bulunur ve `build/build-ols.sh` içinde sabitlenen OpenLiteSpeed sürümü (1.9.6) için derlenir. Kurulum, LiteSpeed deposunda varsa bu sürümü kurar; başka bir sürümde `olscp ols upgrade` sabitlenen sürümü kurana kadar resmi binary çalışır. olscp yamalı binary'yi sürümden indirir, `build/prebuilt.txt` içindeki SHA-256 ile doğrular ve ona geçer:
+Her sürümde, `build/build-ols.sh` içinde listelenen her OpenLiteSpeed sürümü (1.9.5 ve 1.9.6) için EL8, EL9 ve EL10 yamalı binary'si bulunur. Kurulum, LiteSpeed deposundaki bu sürümlerin en yenisini kurar; başka bir sürümde `olscp ols upgrade` desteklenen bir sürümü kurana kadar resmi binary çalışır. olscp yamalı binary'yi sürümden indirir, `build/prebuilt.txt` içindeki SHA-256 ile doğrular ve ona geçer:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

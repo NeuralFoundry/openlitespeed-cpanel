@@ -47,14 +47,14 @@ L'installateur télécharge OpenLiteSpeed depuis le dépôt officiel de LiteSpee
 Les serveurs qui ne peuvent pas joindre `rpms.litespeedtech.com` peuvent installer depuis un paquet local :
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## .htaccess en direct
 
 Le binaire OpenLiteSpeed standard ne charge les règles de réécriture de `.htaccess` qu'une seule fois. olscp inclut un petit patch (`build/patches/`) qui recharge les règles de réécriture modifiées en moins d'une seconde et détecte les nouveaux fichiers `.htaccess` à la première requête, sans redémarrage. Les autres directives sont appliquées automatiquement avec un redémarrage en douceur (graceful restart).
 
-Chaque version publiée contient le binaire patché pour EL8, EL9 et EL10, compilé pour la version d'OpenLiteSpeed fixée dans `build/build-ols.sh` (1.9.6). L'installateur installe cette version quand le dépôt LiteSpeed la propose ; avec une autre version, le binaire officiel tourne jusqu'à ce que `olscp ols upgrade` installe la version fixée. olscp télécharge le binaire patché depuis la version, le vérifie avec le SHA-256 de `build/prebuilt.txt` et bascule dessus :
+Chaque version publiée contient le binaire patché pour EL8, EL9 et EL10 pour chaque version d'OpenLiteSpeed listée dans `build/build-ols.sh` (1.9.5 et 1.9.6). L'installateur installe la plus récente de ces versions que propose le dépôt LiteSpeed ; avec une autre version, le binaire officiel tourne jusqu'à ce que `olscp ols upgrade` installe une version prise en charge. olscp télécharge le binaire patché depuis la version, le vérifie avec le SHA-256 de `build/prebuilt.txt` et bascule dessus :
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

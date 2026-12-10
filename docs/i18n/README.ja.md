@@ -47,14 +47,14 @@ bash install.sh
 `rpms.litespeedtech.com` に接続できないサーバーでは、ローカルのパッケージからインストールできます:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## ライブ .htaccess
 
 標準の OpenLiteSpeed バイナリは `.htaccess` のリライトルールを 1 回しか読み込みません。olscp には小さなパッチ (`build/patches/`) が含まれており、変更されたリライトルールを 1 秒以内に再読み込みし、新しい `.htaccess` ファイルも最初のリクエストで検出するので、再起動は不要です。その他のディレクティブはグレースフルリスタートで自動的に適用されます。
 
-各リリースには EL8、EL9、EL10 向けのパッチ適用バイナリが含まれており、`build/build-ols.sh` で固定された OpenLiteSpeed のバージョン（1.9.6）向けにビルドされています。インストーラーは LiteSpeed リポジトリにそのバージョンがあればそれをインストールします。別のバージョンでは、`olscp ols upgrade` が固定バージョンをインストールするまで公式バイナリが動きます。olscp はリリースからパッチ適用バイナリをダウンロードし、`build/prebuilt.txt` の SHA-256 で確認してから切り替えます:
+各リリースには、`build/build-ols.sh` に記載された各 OpenLiteSpeed バージョン（1.9.5 と 1.9.6）向けに EL8、EL9、EL10 用のパッチ適用バイナリが含まれています。インストーラーは、LiteSpeed リポジトリにあるこれらのバージョンのうち最新のものをインストールします。別のバージョンでは、`olscp ols upgrade` が対応バージョンをインストールするまで公式バイナリが動きます。olscp はリリースからパッチ適用バイナリをダウンロードし、`build/prebuilt.txt` の SHA-256 で確認してから切り替えます:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it

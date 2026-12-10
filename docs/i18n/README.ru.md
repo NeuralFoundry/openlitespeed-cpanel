@@ -47,14 +47,14 @@ bash install.sh
 Серверы без доступа к `rpms.litespeedtech.com` могут установить OpenLiteSpeed из локального пакета:
 
 ```bash
-OLSCP_OLS_RPM=/root/openlitespeed-1.9.6-1.el9.x86_64.rpm bash install.sh
+OLSCP_OLS_RPM=/root/openlitespeed-1.9.5-2.el9.x86_64.rpm bash install.sh
 ```
 
 ## Живой .htaccess
 
 Стандартный бинарный файл OpenLiteSpeed загружает правила rewrite из `.htaccess` только один раз. В olscp есть небольшой патч (`build/patches/`), который перезагружает изменённые правила rewrite в течение секунды и находит новые файлы `.htaccess` при первом запросе, без перезапуска. Остальные директивы применяются автоматически через мягкий перезапуск (graceful restart).
 
-В каждом релизе есть пропатченный бинарный файл для EL8, EL9 и EL10, собранный для версии OpenLiteSpeed, закреплённой в `build/build-ols.sh` (1.9.6). Установщик ставит эту версию, если она есть в репозитории LiteSpeed; с другой версией работает официальный бинарный файл, пока `olscp ols upgrade` не установит закреплённую. olscp скачивает пропатченный бинарный файл из релиза, сверяет с SHA-256 из `build/prebuilt.txt` и переключается на него:
+В каждом релизе есть пропатченный бинарный файл для EL8, EL9 и EL10 для каждой версии OpenLiteSpeed, указанной в `build/build-ols.sh` (1.9.5 и 1.9.6). Установщик ставит самую новую из этих версий, которая есть в репозитории LiteSpeed; с другой версией работает официальный бинарный файл, пока `olscp ols upgrade` не установит поддерживаемую. olscp скачивает пропатченный бинарный файл из релиза, сверяет с SHA-256 из `build/prebuilt.txt` и переключается на него:
 
 ```bash
 olscp ols fetch --use  # download the prebuilt binary and switch to it
