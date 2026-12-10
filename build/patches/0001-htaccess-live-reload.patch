@@ -1,17 +1,18 @@
 diff --git a/src/http/httpcontext.cpp b/src/http/httpcontext.cpp
-index 4bfcfb0..147aa33 100644
+index c364e247..43d33b31 100644
 --- a/src/http/httpcontext.cpp
 +++ b/src/http/httpcontext.cpp
-@@ -42,15 +42,147 @@
+@@ -42,16 +42,154 @@
  #include <util/stringlist.h>
  #include <util/stringtool.h>
  #include <util/xmlnode.h>
 +#include <util/datetime.h>
++#include <http/httpvhost.h>
  
  #include <ctype.h>
  #include <errno.h>
  #include <stdio.h>
-+#include <stdlib.h>
+ #include <stdlib.h>
  #include <string.h>
 +#include <sys/socket.h>
 +#include <sys/stat.h>
@@ -35,6 +36,7 @@ index 4bfcfb0..147aa33 100644
 +    unsigned char           m_iCfgEngine;
 +    char                    m_iHasBase;
 +    char                    m_iExists;
++    char                    m_iStarted;
 +    time_t                  m_tChecked;
 +    dev_t                   m_dev;
 +    ino_t                   m_ino;
@@ -113,6 +115,11 @@ index 4bfcfb0..147aa33 100644
 +               (struct sockaddr *)&s_htNotifyAddr, sizeof(s_htNotifyAddr));
 +}
 +
++static int isAbsPath(const char *p)
++{
++    return p && *p == '/';
++}
++
 +static int isMainThread()
 +{
 +    return syscall(SYS_gettid) == getpid();
@@ -150,16 +157,15 @@ index 4bfcfb0..147aa33 100644
  CtxInt HttpContext::s_defaultInternal =
  {
      NULL, NULL, NULL, NULL, NULL, NULL,
-@@ -77,6 +209,8 @@ HttpContext::HttpContext()
-     , m_pRewriteBase(NULL)
+@@ -79,6 +217,7 @@ HttpContext::HttpContext()
      , m_pRewriteRules(NULL)
+     , m_pDeferredRules(NULL)
      , m_pParent(NULL)
 +    , m_pHtWatch(NULL)
-+    , m_tNullChecked(0)
  {
  }
  
-@@ -155,6 +289,14 @@ int HttpContext::setHeaderOps(const char *pLogId, const char *pHeaders,
+@@ -159,6 +298,14 @@ int HttpContext::setHeaderOps(const char *pLogId, const char *pHeaders,
  
  void HttpContext::releaseHTAConf()
  {
@@ -174,7 +180,16 @@ index 4bfcfb0..147aa33 100644
      if ((m_pRewriteRules) && (m_iConfigBits & BIT_REWRITE_RULE))
          delete m_pRewriteRules;
      if ((m_iConfigBits & BIT_CTXINT))
-@@ -766,7 +908,7 @@ void HttpContext::inherit(const HttpContext *pRootContext)
+@@ -618,7 +765,7 @@ void HttpContext::refreshRewriteState()
+ {
+     inheritRewriteState();
+     if (m_pParent && (m_iConfigBits & BIT_REWRITE_INHERIT)
+-        && !(m_iConfigBits & BIT_REWRITE_RULE))
++        && !(m_iConfigBits & BIT_REWRITE_RULE) && !m_pHtWatch)
+         m_pRewriteRules = getValidRewriteRules(m_pParent);
+     if (m_pMatchList)
+     {
+@@ -793,7 +940,7 @@ void HttpContext::inherit(const HttpContext *pRootContext)
  
  
  
@@ -183,34 +198,47 @@ index 4bfcfb0..147aa33 100644
      {
          RewriteRuleList *pList =
              getValidRewriteRules(m_pParent);
-@@ -1315,6 +1457,16 @@ int HttpContext::configRewriteRule(const RewriteMapList *pMapList,
-         htaccessPath = achHandler;
+@@ -1390,6 +1537,13 @@ int HttpContext::configRewriteRules(const RewriteMapList *pMapList,
+         setRulesPending(1);
+         return 1;
      }
- 
-+    if (m_pHtWatch && (!pRule || strcasestr(pRule, "RewriteFile") == NULL))
++    if (autoLoadHt && isAbsPath(getLocation()) && !m_pHtWatch
++        && !m_pRewriteRules && !(m_iConfigBits & BIT_REWRITE_RULE))
 +    {
-+        m_pHtWatch->m_rules.setStr(pRule ? pRule : "");
-+        reloadHtaccess();
++        watchHtaccess(pMapList, pRules);
++        setRulesPending(1);
++        return 1;
++    }
+     configRewriteRule(pMapList, (char *)pRules, NULL);
+     if (!autoLoadHt)
+         return 0;
+@@ -1410,6 +1564,14 @@ int HttpContext::loadDeferredRules(const RewriteMapList *pMapList)
+         free(pRules);
+         return ret;
+     }
++    if (!m_pHtWatch && isAbsPath(getLocation())
++        && !m_pRewriteRules && !(m_iConfigBits & BIT_REWRITE_RULE))
++        watchHtaccess(pMapList, NULL);
++    if (m_pHtWatch)
++    {
++        startHtaccess();
 +        return 0;
 +    }
-+    if (htaccessPath && *htaccessPath == '/' && !m_pHtWatch
-+        && !m_pRewriteRules && !(m_iConfigBits & BIT_REWRITE_RULE)
-+        && (!pRule || strcasestr(pRule, "RewriteFile") == NULL))
-+        return watchHtaccess(pMapList, pRule, htaccessPath);
- 
-     if(htaccessPath && access(htaccessPath, F_OK) == 0)
-     {
-@@ -1346,6 +1498,137 @@ int HttpContext::configRewriteRule(const RewriteMapList *pMapList,
+     AutoStr2 path;
+     path.setStr(getLocation(), getLocationLen());
+     path.append(".htaccess", 9);
+@@ -1437,6 +1599,140 @@ int HttpContext::loadDeferredRules(const RewriteMapList *pMapList)
  }
  
  
-+int HttpContext::watchHtaccess(const RewriteMapList *pMapList,
-+                               const char *pRule, const char *pPath)
++void HttpContext::watchHtaccess(const RewriteMapList *pMapList,
++                                const char *pRules)
 +{
 +    HtWatch *w = new HtWatch();
-+    w->m_path.setStr(pPath);
-+    if (pRule)
-+        w->m_rules.setStr(pRule);
++    w->m_path.setStr(getLocation(), getLocationLen());
++    w->m_path.append(".htaccess", 9);
++    if (pRules)
++        w->m_rules.setStr(pRules);
 +    w->m_pMaps = pMapList;
 +    w->m_pOwn = new RewriteRuleList();
 +    w->m_iCfgBits = m_iConfigBits & (BIT_REWRITE_ENGINE | BIT_REWRITE_INHERIT);
@@ -218,14 +246,40 @@ index 4bfcfb0..147aa33 100644
 +    w->m_iHasBase = (m_pRewriteBase != NULL);
 +    if (m_pRewriteBase)
 +        w->m_base.setStr(m_pRewriteBase->c_str(), m_pRewriteBase->len());
-+    w->m_tChecked = DateTime::s_curTime;
++    w->m_iExists = 0;
++    w->m_iStarted = 0;
++    w->m_tChecked = 0;
 +    m_pHtWatch = w;
 +    initHtNotify();
++    if (w->m_rules.len() > 0)
++    {
++        RewriteRule::setLogger(NULL, TmpLogId::getLogId());
++        AutoStr2 rule(w->m_rules.c_str(), w->m_rules.len());
++        char *p = rule.buf();
++        RewriteEngine::parseRules(p, w->m_pOwn, pMapList, this);
++        if (w->m_pOwn->begin())
++        {
++            m_pRewriteRules = w->m_pOwn;
++            m_iConfigBits |= BIT_REWRITE_RULE;
++        }
++    }
++}
++
++
++void HttpContext::startHtaccess()
++{
++    HtWatch *w = m_pHtWatch;
++    if (w->m_iStarted)
++    {
++        reloadHtaccess();
++        return;
++    }
++    w->m_iStarted = 1;
++    w->m_tChecked = DateTime::s_curTime;
 +    statHtaccess(w, 1);
-+    loadHtaccessRules();
++    reloadHtaccess();
 +    if (w->m_iExists)
 +        notifyHtaccess(w->m_path);
-+    return 0;
 +}
 +
 +
@@ -273,33 +327,27 @@ index 4bfcfb0..147aa33 100644
 +}
 +
 +
-+void HttpContext::checkHtaccess()
++void HttpContext::checkHtaccess(HttpVHost *pVHost)
 +{
 +    HtWatch *w = m_pHtWatch;
-+    if (w->m_tChecked == DateTime::s_curTime)
++    if (!w->m_iStarted || isRulesPending()
++        || w->m_tChecked == DateTime::s_curTime)
 +        return;
 +    w->m_tChecked = DateTime::s_curTime;
 +    if (statHtaccess(w, 1))
 +    {
-+        reloadHtaccess();
++        pVHost->reloadHtaccess(this, w->m_pMaps);
 +        notifyHtaccess(w->m_path);
 +        LS_INFO("[HTACCESS] Reloaded rewrite rules from %s", w->m_path.c_str());
 +    }
-+    if (!(m_iConfigBits & BIT_REWRITE_ENGINE))
-+    {
-+        const HttpContext *p = m_pParent;
-+        while (p && (p->m_iConfigBits2 & BIT2_NULL_CONTEXT))
-+            p = p->m_pParent;
-+        if (p)
-+            m_iRewriteEtag = (m_iRewriteEtag & ~REWRITE_MASK)
-+                             | ((p->m_iRewriteEtag | REWRITE_INHERIT) & REWRITE_MASK);
-+    }
++    inheritRewriteState();
 +}
 +
 +
-+void HttpContext::refreshHtaccess(const HttpContext *pContext)
++void HttpContext::refreshHtaccess(const HttpContext *pContext,
++                                  HttpVHost *pVHost)
 +{
-+    if (!isMainThread())
++    if (!pVHost || !isMainThread())
 +        return;
 +    HttpContext *chain[HT_CHAIN_MAX];
 +    int n = 0;
@@ -311,27 +359,9 @@ index 4bfcfb0..147aa33 100644
 +    while (--n >= 0)
 +    {
 +        if (chain[n]->m_pHtWatch)
-+            chain[n]->checkHtaccess();
++            chain[n]->checkHtaccess(pVHost);
 +    }
 +    purgeRetired();
-+}
-+
-+
-+int HttpContext::reviveNullContext()
-+{
-+    if (m_tNullChecked == DateTime::s_curTime || !isMainThread())
-+        return 0;
-+    m_tNullChecked = DateTime::s_curTime;
-+    if (!m_pParent || access(getLocation(), F_OK) != 0)
-+        return 0;
-+    setConfigBit2(BIT2_NULL_CONTEXT, 0);
-+    inherit(m_pParent);
-+    AutoStr2 path(getLocation());
-+    path.append(".htaccess", 9);
-+    configRewriteRule(NULL, NULL, path.c_str());
-+    LS_DBG_L("[HTACCESS] Directory %s appeared, context %p activated.",
-+             getLocation(), this);
-+    return 1;
 +}
 +
 +
@@ -339,7 +369,7 @@ index 4bfcfb0..147aa33 100644
  {
      const char *pValue = pContextNode->getChildValue("addMIMEType");
 diff --git a/src/http/httpcontext.h b/src/http/httpcontext.h
-index c5fc669..0e284aa 100644
+index b1013c36..a2f46934 100644
 --- a/src/http/httpcontext.h
 +++ b/src/http/httpcontext.h
 @@ -24,6 +24,7 @@
@@ -358,67 +388,81 @@ index c5fc669..0e284aa 100644
  
  #define UID_SERVER          0
  #define UID_FILE            1
-@@ -234,8 +236,15 @@ class HttpContext
-     AutoStr2             *m_pRewriteBase;
+@@ -238,8 +240,14 @@ class HttpContext
      RewriteRuleList      *m_pRewriteRules;
+     char                 *m_pDeferredRules;
      const HttpContext    *m_pParent;
 +    HtWatch              *m_pHtWatch;
-+    time_t                m_tNullChecked;
  
      void releaseHTAuth();
-+    int  watchHtaccess(const RewriteMapList *pMapList, const char *pRule,
-+                       const char *pPath);
++    void watchHtaccess(const RewriteMapList *pMapList, const char *pRules);
++    void startHtaccess();
 +    void loadHtaccessRules();
 +    void reloadHtaccess();
-+    void checkHtaccess();
++    void checkHtaccess(HttpVHost *pVHost);
      void releaseAccessControl();
      void releaseDefaultCharset();
      void releaseMIME();
-@@ -278,6 +287,8 @@ public:
-     uint32_t isCacheable() const       {   return m_iConfigBits2 & BIT2_URI_CACHEABLE; }
- 
-     uint32_t isNullContext()           { return m_iConfigBits2 & BIT2_NULL_CONTEXT; }
-+    int reviveNullContext();
-+    static void refreshHtaccess(const HttpContext *pContext);
+@@ -285,6 +293,7 @@ public:
+     void setRulesPending(int p)     {   setConfigBit2(BIT2_RULES_PENDING, p);  }
+     uint32_t isRulesPending() const { return m_iConfigBits2 & BIT2_RULES_PENDING; }
+     uint32_t isAutoContext() const     { return m_iConfigBits2 & BIT2_AUTO_CONTEXT; }
++    static void refreshHtaccess(const HttpContext *pContext, HttpVHost *pVHost);
  
      const char *getLocation() const {   return m_sLocation.c_str();    }
      int getLocationLen() const       {   return m_sLocation.len();      }
 diff --git a/src/http/httpsession.cpp b/src/http/httpsession.cpp
-index 312a830..3d24c95 100644
+index f1389bce..5fb9f2f2 100644
 --- a/src/http/httpsession.cpp
 +++ b/src/http/httpsession.cpp
-@@ -2416,6 +2416,7 @@ int HttpSession::processContextRewrite()
-         return 0;
-     }
+@@ -2485,6 +2485,7 @@ int HttpSession::processContextRewrite()
+     if (m_request.getVHost()->hasPendingRules())
+         ((HttpVHost *)m_request.getVHost())->loadPendingRules(
+             (HttpContext *)pContext);
++    HttpContext::refreshHtaccess(pContext, (HttpVHost *)m_request.getVHost());
  
-+    HttpContext::refreshHtaccess(pContext);
      while ((!pContext->hasRewriteConfig())
              && (pContext->getParent())
-             && (pContext->getParent() != pVHostRoot))
 diff --git a/src/http/httpvhost.cpp b/src/http/httpvhost.cpp
-index bc3e71e..ca03c43 100644
+index c5f7b93f..b0d4f7d9 100644
 --- a/src/http/httpvhost.cpp
 +++ b/src/http/httpvhost.cpp
-@@ -713,6 +713,8 @@ HttpContext *HttpVHost::bestMatch(const char *pURI, size_t iUriLen)
- 
-     AutoStr2 missURI; //A while URI start with /
-     AutoStr2 missLoc;  //A loc should be added to pContext location for the full path
-+    if (pContext && pContext->isNullContext() && enableAutoLoadHt())
-+        pContext->reviveNullContext();
-     while (pContext && !dirMatch(pContext, pURI, iUriLen, &missURI, &missLoc))
-     {
-         char achRealPath[MAX_PATH_LEN];
-diff --git a/src/http/rewriteengine.cpp b/src/http/rewriteengine.cpp
-index c510e5b..d87355b 100644
---- a/src/http/rewriteengine.cpp
-+++ b/src/http/rewriteengine.cpp
-@@ -95,6 +95,27 @@ RewriteEngine::~RewriteEngine()
- {
+@@ -722,6 +722,14 @@ int HttpVHost::loadDeferredRules(HttpContext *pContext,
  }
  
+ 
++void HttpVHost::reloadHtaccess(HttpContext *pContext,
++                               const RewriteMapList *pMapList)
++{
++    loadDeferredRules(pContext, pMapList);
++    m_contexts.inheritRewriteState(pContext);
++}
 +
-+#define HT_MAX_FILE_SIZE    (4 * 1024 * 1024)
-+#define HT_MAX_MIME_TYPES   1024
++
+ void HttpVHost::deferRules(HttpContext *pContext)
+ {
+     pContext->setRulesPending(1);
+diff --git a/src/http/httpvhost.h b/src/http/httpvhost.h
+index f7033497..a6faa608 100644
+--- a/src/http/httpvhost.h
++++ b/src/http/httpvhost.h
+@@ -283,6 +283,7 @@ public:
+     int  hasPendingRules() const            {   return m_iPendingRules > 0; }
+     void loadPendingRules(HttpContext *pContext);
+     int  loadDeferredRules(HttpContext *pContext, const RewriteMapList *pMapList);
++    void reloadHtaccess(HttpContext *pContext, const RewriteMapList *pMapList);
+ 
+     const HttpContext *matchLocation(const char *pURI, size_t iUriLen,
+                                      int regex = 0) const;
+diff --git a/src/http/rewriteengine.cpp b/src/http/rewriteengine.cpp
+index 4f853973..2937c3ff 100644
+--- a/src/http/rewriteengine.cpp
++++ b/src/http/rewriteengine.cpp
+@@ -101,6 +101,24 @@ RewriteEngine::~RewriteEngine()
+ 
+ #define REWRITE_FILE_MAX_DEPTH  8
+ #define REWRITE_FILE_MAX_SIZE   (4 * 1024 * 1024)
++#define HT_MAX_MIME_TYPES       1024
 +
 +static const char *internMimeType(const char *pType)
 +{
@@ -436,20 +480,10 @@ index c510e5b..d87355b 100644
 +        return NULL;
 +    return s_types[s_count++];
 +}
-+
- int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
-                                    const RewriteMapList *pMaps,
-                                    HttpContext *pContext)
-@@ -137,7 +158,7 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
-     }
  
-     off_t len = sb.st_size;
--    if (len < 0 || len > SSIZE_MAX)
-+    if (len < 0 || len > SSIZE_MAX || len > HT_MAX_FILE_SIZE)
-     {
-         LS_INFO("Rewrite file [%s] is too large.", path);
-         close(fd);
-@@ -161,6 +182,124 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
+ //True if pPath lies inside pDir by its text, with no ".." component.
+ static int isInsideDir(const char *pPath, const char *pDir)
+@@ -210,6 +228,124 @@ int RewriteEngine::loadRewriteFile(char *path, RewriteRuleList *pRuleList,
  }
  
  
@@ -573,8 +607,8 @@ index c510e5b..d87355b 100644
 +
  int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
                                const RewriteMapList *pMapList,
-                               HttpContext *pContext)
-@@ -177,35 +316,24 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
+                               HttpContext *pContext, int depth, int inVhRoot)
+@@ -226,35 +362,24 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
          if (!*pRules)
              break;
          char *pLineEnd = strchr(pRules, '\n');
@@ -622,7 +656,7 @@ index c510e5b..d87355b 100644
              }
              if (!pLineEnd)
                  break;
-@@ -307,6 +435,12 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
+@@ -357,6 +482,12 @@ int RewriteEngine::parseRules(char *&pRules, RewriteRuleList *pRuleList,
                  else
                      LS_ERROR("Invalid value of RewriteEngine: %.*s", len, pRules);
              }
@@ -635,7 +669,7 @@ index c510e5b..d87355b 100644
              else if (*pRules != '#')
                  LS_INFO("Invalid rewrite directive: %s", pRules);
  
-@@ -1399,7 +1533,7 @@ int RewriteEngine::processRewrite(const RewriteRule *pRule,
+@@ -1449,7 +1580,7 @@ int RewriteEngine::processRewrite(const RewriteRule *pRule,
          if (m_logLevel > 4)
              LS_INFO(pSession,
                      "[REWRITE] set forced type: '%s'", pRule->getMimeType());
