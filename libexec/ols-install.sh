@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT=/usr/local/olscp/ws
 KEYS=/usr/local/olscp/keys
+HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO=/etc/yum.repos.d/olscp-litespeed.repo
 WANT=""
 LOCAL_RPM=""
@@ -47,6 +48,15 @@ EOF
 
 TMP="$(mktemp -d /var/tmp/olscp-ols.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
+PIN="$(sed -n 's/^OLS_TAG=v\([0-9][0-9.]*\)$/\1/p' "$HERE/../build/build-ols.sh" 2>/dev/null | head -1 || true)"
+if [ -z "$LOCAL_RPM" ] && [ -z "$WANT" ] && [ -n "$PIN" ]; then
+    AVAIL="$(dnf -q --disablerepo='*' --enablerepo='olscp-litespeed,olscp-litespeed-update' list --available --showduplicates openlitespeed 2>/dev/null | awk '$1 ~ /^openlitespeed\./ {print $2}' || true)"
+    if echo "$AVAIL" | grep -q "^${PIN//./\\.}-"; then
+        WANT="$PIN"
+    elif [ -n "$AVAIL" ]; then
+        echo "openlitespeed $PIN is not in the LiteSpeed repository yet, installing the newest version; the live .htaccess build of this olscp release needs $PIN" >&2
+    fi
+fi
 if [ -n "$LOCAL_RPM" ]; then
     cp "$LOCAL_RPM" "$TMP/openlitespeed-local.rpm"
 else
@@ -90,6 +100,10 @@ LIBS="$(ldd "$SRC/bin/openlitespeed" "$SRC/admin/fcgi-bin/admin_php" 2>/dev/null
 getent group lsadm >/dev/null || groupadd -r lsadm
 getent passwd lsadm >/dev/null || useradd -g lsadm -d / -r -s /sbin/nologin -c lsadm lsadm
 usermod -G lsadm,nobody lsadm >/dev/null 2>&1 || true
+if [ -f "$SRC/conf/worker_vault.conf" ] || grep -qs '^workerUser' "$SRC/conf/httpd_config.conf"; then
+    getent group lswrkr >/dev/null || groupadd -r lswrkr
+    getent passwd lswrkr >/dev/null || useradd -g lswrkr -d / -r -M -s /sbin/nologin lswrkr
+fi
 
 FRESH=0
 [ -x "$ROOT/bin/openlitespeed" ] || FRESH=1
@@ -100,7 +114,7 @@ else
     for d in "$SRC"/*; do
         n="$(basename "$d")"
         case "$n" in
-            conf|cachedata|logs|tmp|backup|autoupdate|lsns) continue ;;
+            conf|cachedata|logs|tmp|backup|autoupdate|lsns|extapp-sock) continue ;;
             admin)
                 for a in "$d"/*; do
                     an="$(basename "$a")"
@@ -136,6 +150,14 @@ chown -R lsadm:lsadm "$ROOT/conf" "$ROOT/admin/conf" "$ROOT/admin/tmp" 2>/dev/nu
 [ -d "$ROOT/autoupdate" ] && chown -R lsadm:lsadm "$ROOT/autoupdate"
 [ -d "$ROOT/phpbuild" ] && chown -R lsadm:lsadm "$ROOT/phpbuild"
 chgrp nobody "$ROOT/admin/cgid" "$ROOT/admin/tmp"
+chown root "$ROOT/admin/cgid"
+chmod 0710 "$ROOT/admin/cgid"
+if [ -f "$SRC/admin/cgid/conf/root_exec_allow.conf" ]; then
+    install -d -o root -g root -m 0700 "$ROOT/admin/cgid/conf"
+    [ -f "$ROOT/admin/cgid/conf/root_exec_allow.conf" ] || cp "$SRC/admin/cgid/conf/root_exec_allow.conf" "$ROOT/admin/cgid/conf/root_exec_allow.conf"
+    chown root:root "$ROOT/admin/cgid/conf/root_exec_allow.conf"
+    chmod 0600 "$ROOT/admin/cgid/conf/root_exec_allow.conf"
+fi
 chown nobody:nobody "$ROOT/cachedata" "$ROOT/tmp"
 chmod 0700 "$ROOT/tmp"
 chown root:nobody "$ROOT/logs" "$ROOT/admin/logs"
