@@ -103,7 +103,7 @@ DEFAULT_SETTINGS = {
 }
 
 
-SETTING_CHOICES = {'cloudlinux': ('auto', 'off', 'lve', 'cagefs')}
+SETTING_CHOICES = {'cloudlinux': ('auto', 'off', 'lve', 'cagefs'), 'modsecurity': ('auto', 'always', 'off')}
 
 
 def ensure_dirs():

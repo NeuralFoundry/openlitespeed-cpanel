@@ -21,7 +21,7 @@
      htaccess_watch => 'Watch .htaccess files', htaccess_scan_interval => 'Full scan interval (s)',
      webadmin_enabled => 'WebAdmin console', webadmin_listen => 'WebAdmin address', cloudlinux => 'Mode'
    };
-   SELECTS = { php_mode => ['auto','fpm','lsapi'], modsecurity => ['auto','off'], ipv6 => ['auto','on','off'], autoindex => ['auto','on','off'],
+   SELECTS = { php_mode => ['auto','fpm','lsapi'], modsecurity => ['auto','always','off'], ipv6 => ['auto','on','off'], autoindex => ['auto','on','off'],
                cloudlinux => ['off','auto','lve','cagefs'] };
    GROUPS = [
      ['PHP', ['php_mode','lsphp_children','lsphp_max_conns','mem_limit','proc_soft_limit','proc_hard_limit']],
@@ -509,7 +509,7 @@
       <form method="post" action="[% base %]" class="o-row">
         <input type="hidden" name="action" value="settings"><input type="hidden" name="page" value="security"><input type="hidden" name="only" value="modsecurity">
         <label class="o-k" for="modsec">Setting</label>
-        <span class="o-v"><select id="modsec" name="modsecurity" style="padding:5px 8px;border:1px solid var(--rule);border-radius:6px">[% FOREACH o IN ['auto','off'] %]<option value="[% o %]"[% IF s.modsecurity == o %] selected[% END %]>[% o == 'auto' ? 'On when installed' : 'Off' %]</option>[% END %]</select></span>
+        <span class="o-v"><select id="modsec" name="modsecurity" style="padding:5px 8px;border:1px solid var(--rule);border-radius:6px">[% FOREACH o IN ['auto','always','off'] %]<option value="[% o %]"[% IF s.modsecurity == o %] selected[% END %]>[% o == 'auto' ? 'On when installed' : (o == 'always' ? 'On, also for cached pages' : 'Off') %]</option>[% END %]</select></span>
         <span class="o-a"><button class="o-btn">Save</button></span>
       </form>
     </div>
@@ -655,7 +655,7 @@
     [% FOREACH k IN g.1 %]
     <div class="o-fr"><label for="s_[% k %]">[% L.item(k) | html %]</label><div class="o-ctl">
       [% IF SELECTS.item(k) %]<select id="s_[% k %]" name="[% k %]">[% FOREACH o IN SELECTS.item(k) %]<option value="[% o %]"[% IF s.item(k) == o %] selected[% END %]>[% k == 'cloudlinux' ? CLMODES.item(o) : (o == 'fpm' ? 'PHP-FPM' : (o == 'lsapi' ? 'LSAPI' : o.ucfirst)) %]</option>[% END %]</select>
-        [% IF k == 'autoindex' && s.php_mode != 'lsapi' %][% badge('warn', 'Off for PHP-FPM sites') %][% END %]
+        [% IF k == 'autoindex' && s.php_mode != 'lsapi' && !ols.native_index %][% badge('warn', 'Off for PHP-FPM sites') %][% END %]
         [% IF k == 'cloudlinux' %][% CL = st.cloudlinux; IF !CL.lve %][% badge('off', 'Not detected') %][% ELSE %][% badge(CL.mode == 'off' ? 'off' : 'ok', 'In use: ' _ CLMODES.item(CL.mode)) %][% END %][% END %]
       [% ELSIF BOOLS.item(k) %]<input id="s_[% k %]" type="checkbox" name="[% k %]" value="1"[% IF s.item(k) %] checked[% END %]>
       [% ELSIF k == 'max_req_body' || k == 'mem_limit' || k == 'webadmin_listen' || k == 'lscwp_version' || k == 'http3_off' %]<input id="s_[% k %]" type="text" name="[% k %]" value="[% s.item(k) | html %]">

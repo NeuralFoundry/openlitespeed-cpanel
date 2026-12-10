@@ -37,6 +37,16 @@ def version():
     return (util.read_text(const.OLS_VERSION_FILE, '') or '').strip()
 
 
+def version_tuple(v):
+    m = re.match(r'^(\d+)\.(\d+)\.(\d+)', (v or '').strip())
+    return tuple(int(x) for x in m.groups()) if m else ()
+
+
+def at_least(want, have=None):
+    have = version_tuple(version() if have is None else have)
+    return not have or have >= version_tuple(want)
+
+
 def _is_ols(pid):
     try:
         exe = os.readlink('/proc/%d/exe' % pid)
@@ -225,8 +235,10 @@ def systemd_reattach():
     util.run(['/usr/bin/systemctl', 'start', '--no-block', 'httpd.service'])
 
 
-def full_restart(pidfile=const.APACHE_PID):
+def full_restart(pidfile=const.APACHE_PID, between=None):
     stop(pidfile=pidfile)
+    if between:
+        between()
     ok = start(pidfile=pidfile)
     util.log('full restart %s pid=%s' % ('ok' if ok else 'FAILED', main_pid(pidfile, repair=False)))
     if pidfile == const.APACHE_PID:
@@ -261,12 +273,14 @@ def stop(timeout=20, pidfile=const.APACHE_PID):
 
 def info():
     pid = main_pid()
-    out = {'installed': installed(), 'version': version(), 'pid': pid, 'running': bool(pid)}
+    ver = version()
+    out = {'installed': installed(), 'version': ver, 'pid': pid, 'running': bool(pid),
+           'native_index': at_least('1.9.5', ver)}
     if pid:
         started = start_time(pid)
         if started:
             out['started'] = started
-        out['workers'] = max(0, len(ols_pids()) - 2)
+        out['workers'] = workers(pid)
     return out
 
 

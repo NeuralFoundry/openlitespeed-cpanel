@@ -5,7 +5,7 @@ import os
 import pwd
 import re
 
-from . import apps, cloudlinux, const, htaccess, util
+from . import apps, cloudlinux, const, htaccess, server, util
 
 LOG_FORMAT = '%h %l %u %t "%r" %>s %b "%{Referer}i" "%{User-Agent}i"'
 SERVICE_BACKENDS = [
@@ -28,6 +28,24 @@ WELL_KNOWN = r'exp:^/\.well-known/.*'
 MAX_LINE = 8000
 MAX_CONTEXT = 4000
 CONTROL = re.compile(r'[\x00-\x1f\x7f]')
+NATIVE_INDEX = '1.9.5'
+EXTAPP_SOCK = '1.9.5'
+MODSEC_ALWAYS = '1.9.5'
+OLS = {'version': None}
+
+
+def detect_ols():
+    OLS['version'] = server.version()
+
+
+def ols_at_least(want):
+    if OLS['version'] is None:
+        detect_ols()
+    return server.at_least(want, OLS['version'])
+
+
+def native_index():
+    return ols_at_least(NATIVE_INDEX)
 
 
 def clean(value):
@@ -54,7 +72,7 @@ def index_block(vb, on, files=None):
     idx.kv('useServer', 0)
     idx.kv('indexFiles', ', '.join(files or const.INDEX_FILES))
     idx.kv('autoIndex', 1 if on else 0)
-    if on:
+    if on and not native_index():
         idx.kv('autoIndexURI', AUTOINDEX_URI)
 
 
@@ -258,7 +276,7 @@ def policy_lines(c, scope, realm=None, browse=None):
         c.kv('indexFiles', ', '.join(scope.index))
     if scope.indexes is not None:
         c.kv('autoIndex', 1 if scope.indexes else 0)
-        if scope.indexes:
+        if scope.indexes and not native_index():
             c.kv('autoIndexURI', AUTOINDEX_URI)
 
 
@@ -491,7 +509,7 @@ def render_vhost(vh, state, settings, vht, live=False):
     vb.kv('enableGzip', 1)
     vb.kv('enableBr', 1 if settings.get('brotli') else 0)
     fpm = bool(vh.fpm_socket) and settings.get('php_mode', 'auto') in ('auto', 'fpm')
-    index_block(vb, autoindex_on(state, settings, vht) and not fpm, index_files(state))
+    index_block(vb, autoindex_on(state, settings, vht) and (not fpm or native_index()), index_files(state))
     accesslog_block(vb, vh.domlog, vh.byteslog)
     for code, url in sorted(vht.errors.items()):
         e = vb.block('errorpage ' + code)
@@ -650,10 +668,16 @@ def render_default_vhost(state, settings):
     return vb.render() + '\n'
 
 
+def lsphp_socket(name):
+    if ols_at_least(EXTAPP_SOCK):
+        return uds('%s/extapp-sock/olscp-%s.sock' % (const.OLS_ROOT, name))
+    return uds('/tmp/lshttpd/olscp-%s.sock' % name)
+
+
 def lsphp_processor(root, name, user, group, ver_path, settings):
     ep = root.block('extprocessor ' + name)
     ep.kv('type', 'lsapi')
-    ep.kv('address', uds('/tmp/lshttpd/olscp-%s.sock' % name))
+    ep.kv('address', lsphp_socket(name))
     ep.kv('maxConns', settings.get('lsphp_max_conns', 10))
     ep.kv('env', 'PHP_LSAPI_CHILDREN=%s' % settings.get('lsphp_children', 10))
     ep.raw('env                      LSAPI_AVOID_FORK=200M')
@@ -695,6 +719,12 @@ def modsec_available():
 
 def modsec_enabled(settings):
     return settings.get('modsecurity', 'auto') != 'off' and modsec_available()
+
+
+def modsec_mode(settings):
+    if settings.get('modsecurity') == 'always' and ols_at_least(MODSEC_ALWAYS):
+        return 'always'
+    return 'on'
 
 
 MODSEC_UNQUOTE = re.compile(r'^(SecRuleEngine|SecAuditEngine|SecRequestBodyAccess|SecResponseBodyAccess|SecDataDir|SecTmpDir|'
@@ -775,7 +805,8 @@ def render_server(state, settings, vhosts, extra_php=None):
         root.kv('useIpInProxyHeader', 2)
     root.kv('adminEmails', 'root@localhost')
     root.kv('indexFiles', ', '.join(index_files(state)))
-    root.kv('autoIndexURI', AUTOINDEX_URI)
+    if not native_index():
+        root.kv('autoIndexURI', AUTOINDEX_URI)
     root.kv('autoLoadHtaccess', 1)
     lve = cloudlinux.lve_value(settings)
     if lve:
@@ -928,7 +959,7 @@ def render_server(state, settings, vhosts, extra_php=None):
 
     if modsec_enabled(settings):
         m = root.block('module mod_security')
-        m.kv('modsecurity', 'on')
+        m.kv('modsecurity', modsec_mode(settings))
         m.kv('modsecurity_rules_file', MODSEC_RULES)
         m.kv('ls_enabled', 1)
 
@@ -1035,6 +1066,7 @@ def admin_config(settings):
 
 def render_all(state, settings, ht_files=None, live=False):
     htaccess.reset_modules()
+    detect_ols()
     files = {}
     vhosts = [vh for vh in state.vhosts if SAFE_NAME.match(vh.name) and vh.docroot and vh.user]
     skipped = [vh.name for vh in state.vhosts if vh not in vhosts]

@@ -103,7 +103,7 @@ sub valid_setting {
     my ( $type, $v ) = @_;
     return 0 unless defined $v;
     return $v =~ /^(?:auto|fpm|lsapi)$/                     if $type eq 'phpmode';
-    return $v =~ /^(?:auto|off)$/                           if $type eq 'onoff';
+    return $v =~ /^(?:auto|always|off)$/                    if $type eq 'onoff';
     return $v =~ /^(?:auto|on|off)$/                        if $type eq 'tristate';
     return $v =~ /^(?:auto|off|lve|cagefs)$/                if $type eq 'clmode';
     return $v =~ /^(?:latest|\d+(?:\.\d+){1,3})$/           if $type eq 'lscwpver';
