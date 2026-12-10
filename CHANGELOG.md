@@ -6,6 +6,9 @@
 - Ready for OpenLiteSpeed 1.9.6: the patch is rebased onto the 1.9.6 sources and the release also has the prebuilt 1.9.6 binaries, so `olscp ols upgrade` moves to 1.9.6 with live `.htaccess` once the LiteSpeed repository has the 1.9.6 package
 - `install.sh` and `olscp ols upgrade` install the newest OpenLiteSpeed version that the live `.htaccess` binary supports (1.9.6, else 1.9.5). When the LiteSpeed repository has neither, they install the newest version and say so
 - `olscp ols build` compiles the patch for the installed OpenLiteSpeed version
+- `RewriteFile` in `.htaccess` loads at most 64 rule files with 4 MB in total, nested at most 8 levels deep. Before, an `.htaccess` that includes itself could stop or tie up a server process
+- A content type set with the `T=` flag of a rewrite rule is kept per request. Before, the live `.htaccess` build kept these types in one table shared by all sites, so a site with many types could stop `T=` from working on other sites
+- `olscp ols build` stops at the first failed step, including a checksum mismatch of a downloaded library source or a patch that does not apply
 - `olscp ols upgrade` switches back to the live `.htaccess` binary after the upgrade and downloads the prebuilt one for the new version when needed. When the version changes it does a full restart and stops the PHP and application processes of the old version
 - With OpenLiteSpeed 1.9.5 and newer, directory listing uses the built-in listing of OpenLiteSpeed, so it also works for sites on PHP-FPM, and the LSAPI PHP sockets are in the `extapp-sock` directory of the server instead of `/tmp/lshttpd`
 - New ModSecurity setting **On, also for cached pages** (`olscp settings modsecurity=always --apply`) that also checks requests answered from LSCache, with OpenLiteSpeed 1.9.5 and newer
