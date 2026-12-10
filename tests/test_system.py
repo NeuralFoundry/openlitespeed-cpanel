@@ -169,13 +169,13 @@ class PrebuiltTest(unittest.TestCase):
         olsbuild.PREBUILT = MANIFEST
         try:
             olsbuild.platform = lambda: ('el9', 'x86_64')
-            item = olsbuild.prebuilt('1.9.4')
+            item = olsbuild.prebuilt('1.9.6')
             self.assertEqual(item['platform'], 'el9')
             self.assertTrue(item['url'].endswith('-el9-x86_64.gz'))
             self.assertEqual(len(item['sha256']), 64)
             self.assertIsNone(olsbuild.prebuilt('1.8.0'))
             olsbuild.platform = lambda: ('el7', 'x86_64')
-            self.assertIsNone(olsbuild.prebuilt('1.9.4'))
+            self.assertIsNone(olsbuild.prebuilt('1.9.6'))
         finally:
             olsbuild.PREBUILT, olsbuild.platform = saved
 
